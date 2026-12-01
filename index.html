@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JJBond</title>
+<meta name="description" content="JJBond：AI 观察者，独立开发者，AI 艺术家。一个人的 AI 工作室。A one-person AI studio.">
+<meta property="og:title" content="JJBond">
+<meta property="og:description" content="一个人的 AI 工作室：拆解前沿，制造作品。A one-person AI studio.">
+<meta property="og:image" content="https://huang-j-j.github.io/assets/img/pelican.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@JJBondBuilds">
+<script>try{if(localStorage.getItem('lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
+<link rel="preload" href="assets/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=202611301951">
+<style>
+/* ---------- 首屏 ---------- */
+.hero{padding-block:clamp(56px,11vh,128px) 0;display:flex;flex-direction:column;gap:clamp(40px,7vh,72px)}
+.state{font-size:clamp(40px,7.2vw,96px);font-weight:900;line-height:1.08;letter-spacing:-.01em;max-width:12em}
+:root[lang="en"] .state{font-family:var(--display);font-weight:800;font-stretch:78%;line-height:.98;letter-spacing:-.005em}
+.poem{display:flex;flex-direction:column;gap:18px}
+.cite{color:var(--muted);font-size:15px;padding-left:2px}
+.cite::before{content:"";display:inline-block;width:28px;height:1.5px;background:var(--accent);vertical-align:.3em;margin-right:12px}
+.lede{font-size:clamp(20px,2.2vw,26px);font-weight:500;line-height:1.5;max-width:28em;margin-top:calc(-1 * clamp(8px,2vh,24px))}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1.5px solid var(--ink)}
+.role{display:flex;flex-direction:column;gap:6px;padding:18px 24px 6px 0;text-decoration:none}
+.role+.role{padding-left:24px;border-left:1px solid var(--line)}
+.role b{font-size:clamp(20px,2vw,24px);font-weight:900}
+:root[lang="en"] .role b{font-family:var(--display);font-weight:800;font-stretch:85%}
+.role>span{color:var(--muted);font-size:15.5px;line-height:1.6}
+.role em{font-style:normal;font-size:15px;margin-top:8px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.3em}
+.role:hover em{color:var(--accent)}
+
+/* ---------- 游戏 ---------- */
+.game{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px 40px;align-items:center}
+.game .shot{display:block;border-radius:12px;overflow:hidden;aspect-ratio:2/1;background:#1E4B4E}
+.game .shot img{width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.game .shot:hover img{transform:scale(1.03)}
+.game .txt{display:flex;flex-direction:column;gap:14px}
+.game h3{font-size:clamp(26px,3vw,34px);font-weight:900}
+.game h3 small{display:block;font-family:var(--display);font-weight:600;font-stretch:85%;font-size:16px;color:var(--muted);margin-top:4px}
+.game p{color:var(--muted)}
+.game .proof{font-size:15px;color:var(--ink);border-left:3px solid var(--accent);padding-left:12px}
+.btn{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:11px 22px;border-radius:999px}
+.btn:hover{color:#fff;filter:brightness(1.06)}
+
+/* ---------- MV ---------- */
+.sub-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px 20px;flex-wrap:wrap;margin-top:40px}
+.sub-h h3{font-size:22px;font-weight:900}
+.sub-h p{color:var(--muted);font-size:15px}
+/* 卡片叠：最前一张播放预览，后面几张错位露边，切换时前一张向左飞出 */
+.mv{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:32px 56px;align-items:center}
+.deck{position:relative;aspect-ratio:16/10;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.card{all:unset;position:absolute;left:0;bottom:0;width:86%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222;cursor:pointer;
+  box-shadow:0 18px 40px -12px rgba(10,10,20,.35);transform-origin:50% 100%;
+  transition:transform .7s cubic-bezier(.2,.8,.2,1),opacity .5s,filter .5s}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.card img,.card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.card video{opacity:0;transition:opacity .35s}
+.card.live video{opacity:1}
+.deck-info{display:flex;flex-direction:column;gap:6px}
+.count{font-family:var(--display);font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px;display:flex;gap:6px;align-items:baseline}
+.count b{font-size:44px;line-height:1;color:var(--ink);font-weight:800}
+.deck-info h4{margin:10px 0 0;font-size:clamp(26px,2.8vw,34px);font-weight:900;line-height:1.2}
+.deck-info p{color:var(--muted);font-size:16px}
+/* 分段进度条，贴在最前那张卡片的顶边里（卡片宽 86%、16:9，卡顶在卡片叠高度的 22.6% 处） */
+.deck .dots{position:absolute;z-index:20;left:16px;top:calc(22.6% + 14px);width:calc(86% - 32px);display:flex;gap:6px}
+.dots button{all:unset;position:relative;flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.32);cursor:pointer;box-shadow:0 0 6px rgba(0,0,0,.25)}
+.dots button::before{content:"";position:absolute;inset:-10px 0}
+.dots button:hover{background:rgba(255,255,255,.55)}
+.dots button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.dots button i{position:absolute;inset:0;border-radius:inherit;background:#fff;transform-origin:0 50%;transform:scaleX(0)}
+.btn svg{margin-left:-4px}
+.stage .lbl.left{transform-origin:100% 50%}
+.wip{display:inline-block;font-size:12.5px;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid currentColor;color:var(--accent);margin-left:10px;vertical-align:6px;font-weight:600}
+
+/* 跟手倾斜和反光 */
+[data-tilt]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .4s cubic-bezier(.2,.7,.2,1);will-change:transform}
+[data-tilt].tilting{transition:transform .08s linear}
+.game .shot{position:relative}
+.game .shot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%)}
+.game .shot.tilting::after{opacity:1}
+
+dialog{border:0;padding:0;background:#000;border-radius:12px;width:min(1100px,94vw);max-width:none;overflow:hidden}
+dialog::backdrop{background:rgba(6,6,8,.85)}
+dialog video{width:100%;height:auto;aspect-ratio:16/9;background:#000}
+dialog .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;background:#141416;color:#EEE;font-size:14px}
+dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;border-radius:999px;padding:4px 14px;cursor:pointer}
+
+/* ---------- 研究 ---------- */
+.research{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:32px 48px;align-items:center}
+.research .txt{display:flex;flex-direction:column;gap:16px}
+.research h3{font-size:clamp(26px,3vw,34px);font-weight:900}
+.research h3 small{display:block;font-size:16px;font-weight:400;color:var(--muted);margin-top:6px}
+.research .txt p{max-width:30em}
+.research .status{align-self:flex-start;font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.stage{position:relative;aspect-ratio:5/4;border-radius:14px;background:var(--card);overflow:hidden;touch-action:pan-y;cursor:grab}
+.stage:active{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage .lbl{position:absolute;left:0;top:0;font-size:13px;line-height:1.35;white-space:nowrap;pointer-events:none;color:var(--ink);background:color-mix(in srgb,var(--card) 88%,transparent);padding:3px 7px;border-radius:5px}
+.stage .lbl b{display:block;font-weight:800}
+.stage .lbl>span{display:block;color:var(--muted);font-size:12px}
+.stage .hint{position:absolute;right:14px;bottom:12px;font-size:12.5px;color:var(--muted)}
+.stage noscript,.stage .fallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;padding:20px;text-align:center}
+
+/* ---------- 关于 ---------- */
+.about{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 48px}
+.about .txt{display:flex;flex-direction:column;gap:14px;font-size:18px}
+.about dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 20px;font-size:15.5px;align-content:start}
+.about dt{color:var(--muted)}
+.about dd{margin:0}
+
+@media (max-width:900px){
+  .game,.research,.about,.mv{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .roles{grid-template-columns:1fr}
+  .role,.role+.role{padding:16px 0 14px;border-left:0}
+  .role+.role{border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div class="fx" aria-hidden="true"></div>
+<nav class="spy" aria-label="页面位置 Sections">
+  <a href="#top" aria-label="首页 Top"></a><a href="#work" aria-label="作品 Work"></a><a href="#research" aria-label="研究 Research"></a><a href="#about" aria-label="关于 About"></a>
+</nav>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="./">JJBond</a>
+    <nav aria-label="主导航 Main">
+      <a href="#work"><span class="zh-only">作品</span><span class="en-only">Work</span></a>
+      <a href="#research"><span class="zh-only">研究</span><span class="en-only">Research</span></a>
+      <a href="#about"><span class="zh-only">关于</span><span class="en-only">About</span></a>
+      <a class="ico" href="https://x.com/JJBondBuilds" aria-label="X @JJBondBuilds"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="ico" href="https://github.com/HUANG-J-J" aria-label="GitHub Huang-J-J"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <span class="lang" role="group" aria-label="语言 Language"><button type="button" data-l="zh" aria-pressed="true">中</button><button type="button" data-l="en" aria-pressed="false">EN</button></span>
+    </nav>
+  </header>
+
+  <main>
+  <section class="hero" id="top">
+    <div class="poem">
+      <h1 class="state">
+        <span class="zh-only">我欲穿花寻路，<br>直入白云深处。</span>
+        <span class="en-only">To strive, to seek,<br>to find, and not to yield.</span>
+      </h1>
+      <p class="cite"><span class="zh-only">黄庭坚《水调歌头·游览》</span><span class="en-only">Alfred Tennyson, Ulysses</span></p>
+    </div>
+    <p class="lede"><span class="zh-only">JJBond，一个人的 AI 工作室：拆解前沿，制造作品。</span><span class="en-only">JJBond, a one-person AI studio. Decoding the frontier, shipping the work.</span></p>
+    <div class="roles">
+      <a class="role" href="https://x.com/JJBondBuilds">
+        <b><span class="zh-only">AI 观察者</span><span class="en-only">AI watcher</span></b>
+        <em>@JJBondBuilds</em>
+      </a>
+      <a class="role" href="#work">
+        <b><span class="zh-only">独立开发者</span><span class="en-only">Indie developer</span></b>
+        <em><span class="zh-only">游戏</span><span class="en-only">Games</span></em>
+      </a>
+      <a class="role" href="#films">
+        <b><span class="zh-only">AI 艺术家</span><span class="en-only">AI artist</span></b>
+        <em>MV</em>
+      </a>
+    </div>
+  </section>
+
+  <section class="sec" id="work">
+    <div class="sec-h"><h2><span class="zh-only">作品</span><span class="en-only">Work</span></h2></div>
+
+    <article class="game">
+      <a class="shot" data-tilt href="pelican-pedal-dash/" aria-label="打开鹈鹕飞骑 3D"><img src="assets/img/pelican.jpg" alt="鹈鹕飞骑 3D 游戏画面：戴头盔的鹈鹕在海港栈道上骑自行车" width="1200" height="576"></a>
+      <div class="txt">
+        <h3><span class="zh-only">鹈鹕飞骑 3D</span><span class="en-only">Pelican Pedal Dash</span><small><span class="zh-only">Pelican Pedal Dash</span><span class="en-only">鹈鹕飞骑 3D</span></small></h3>
+        <a class="btn" href="pelican-pedal-dash/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg><span class="zh-only">去玩</span><span class="en-only">Play it</span></a>
+      </div>
+    </article>
+
+    <div class="sub-h" id="films"><h3>MV</h3></div>
+    <div class="mv">
+      <div class="deck-col">
+      <div class="deck" id="deck" data-tilt aria-roledescription="carousel" aria-label="MV">
+        <div class="dots" id="dDots" role="tablist" aria-label="选择 MV Choose a video"></div>
+        <button class="card" type="button" data-src="assets/video/bohemian.mp4" data-name="Bohemian Rhapsody" data-artist="Queen"><img src="assets/video/bohemian.jpg" alt="Bohemian Rhapsody MV"></button>
+        <button class="card" type="button" data-src="assets/video/shentan.mp4" data-name="神探" data-artist="丁世光"><img src="assets/video/shentan.jpg" alt="神探 MV"></button>
+        <button class="card" type="button" data-src="assets/video/cai.mp4" data-name="猜" data-artist="韦礼安"><img src="assets/video/cai.jpg" alt="猜 MV"></button>
+        <button class="card" type="button" data-src="assets/video/dongbu.mp4" data-name="懂不？" data-artist="艾志恒 Asen"><img src="assets/video/dongbu.jpg" alt="懂不 MV"></button>
+        <button class="card" type="button" data-src="assets/video/qichong.mp4" data-name="七重人格" data-artist="华晨宇" data-wip="1"><img src="assets/video/qichong.jpg" alt="七重人格 MV"></button>
+      </div>
+      </div>
+      <div class="deck-info" aria-live="polite">
+        <div class="count"><b id="dIdx">01</b><span>/ 05</span></div>
+        <h4 id="dName">Bohemian Rhapsody</h4>
+        <p id="dArtist">Queen</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="research">
+    <div class="sec-h"><h2><span class="zh-only">研究</span><span class="en-only">Research</span></h2></div>
+    <div class="research">
+      <div class="txt">
+        <h3 class="ptitle">FedAPF<small><span class="zh-only">个性化联邦学习：让每个样本自己决定，信全局还是信本地</span><span class="en-only">Personalized federated learning: each sample decides whether to trust global or local knowledge</span></small></h3>
+        <span class="status"><span class="zh-only">期刊审稿中</span><span class="en-only">Under journal review</span></span>
+      </div>
+      <div class="stage" id="stage">
+        <div class="fallback" id="fallback"><span class="zh-only">3D 结构图加载中</span><span class="en-only">Loading the 3D diagram</span></div>
+        <div class="lbl" data-k="out"><b>p(y | x)</b></div>
+        <div class="lbl" data-k="gate"><b><span class="zh-only">门控 λ</span><span class="en-only">Gate λ</span></b></div>
+        <div class="lbl left" data-k="glob"><b><span class="zh-only">全局分支</span><span class="en-only">Global branch</span></b></div>
+        <div class="lbl" data-k="loc"><b><span class="zh-only">本地分支</span><span class="en-only">Local branch</span></b></div>
+        <div class="lbl" data-k="enc"><b><span class="zh-only">编码器 fθ</span><span class="en-only">Encoder fθ</span></b></div>
+        <div class="lbl" data-k="in"><b><span class="zh-only">输入 x</span><span class="en-only">Input x</span></b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="about">
+    <div class="sec-h"><h2><span class="zh-only">关于</span><span class="en-only">About</span></h2></div>
+    <div class="about">
+      <div class="txt">
+        <p class="zh-only">人工智能研究生。ALL IN AI。</p>
+        <p class="en-only">AI graduate student. ALL IN AI.</p>
+      </div>
+      <dl>
+        <dt>X</dt><dd><a href="https://x.com/JJBondBuilds">@JJBondBuilds</a></dd>
+        <dt>GitHub</dt><dd><a href="https://github.com/HUANG-J-J">Huang-J-J</a></dd>
+      </dl>
+    </div>
+  </section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 JJBond</span>
+    <nav aria-label="页脚 Footer"><a href="https://x.com/JJBondBuilds">X</a><a href="https://github.com/HUANG-J-J">GitHub</a><a href="pelican-pedal-dash/"><span class="zh-only">鹈鹕飞骑</span><span class="en-only">Pelican Pedal Dash</span></a></nav>
+  </footer>
+</div>
+
+<dialog id="player" aria-label="视频片段 Video clip">
+  <video controls playsinline preload="none"></video>
+  <div class="bar"><span id="ptitle"></span><button type="button" id="pclose"><span class="zh-only">关闭</span><span class="en-only">Close</span></button></div>
+</dialog>
+
+<script src="assets/home.js?v=202611301951"></script>
+<script type="module" src="assets/research3d.js?v=202611301951"></script>
+</body>
+</html>
