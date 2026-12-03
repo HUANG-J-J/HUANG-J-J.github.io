@@ -139,19 +139,23 @@ const player = (() => {
   };
 })();
 
-/* ================= MV 卡片叠 ================= */
-(function () {
-  const deck = document.getElementById('deck');
-  if (!deck) return;
+/* ================= 卡片叠（游戏、MV 共用） ================= */
+function initDeck(root) {
+  const deck = root.querySelector('.deck');
   const cards = [...deck.querySelectorAll('.card')];
   const n = cards.length;
-  const $ = id => document.getElementById(id);
-  const dotsBox = $('dDots');
+  const q = sel => root.querySelector(sel);
+  const nameEl = q('.d-name'), subEl = q('.d-sub'), idxEl = q('.d-idx'), goEl = q('.d-go');
+  const dotsBox = deck.querySelector('.dots');
+  const en = () => document.documentElement.lang === 'en';
+  const nameOf = c => (en() && c.dataset.nameEn) || c.dataset.name;
+  const subOf = c => (en() && c.dataset.subEn) || c.dataset.sub;
+  let cur = 0, visible = false, hover = false, timer = 0, dialogOpen = false;
   const dots = cards.map((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('role', 'tab');
-    b.setAttribute('aria-label', `${c.dataset.name}`);
+    b.setAttribute('aria-label', c.dataset.name);
     b.appendChild(document.createElement('i'));
     b.addEventListener('click', () => { cur = i; layout(); });
     dotsBox.appendChild(b);
@@ -159,12 +163,11 @@ const player = (() => {
   });
   let bar = dots[0].firstElementChild;
   const AUTO = 6500;
-  let cur = 0, visible = false, hover = false, timer = 0, dialogOpen = false;
 
-  // 每个位置的样子：0 在最前；1~3 依次往右上错开；最后一个位置是刚飞出去的那张
+  // 每个位置的样子：0 在最前；1~3 依次往右上错开；超过两张时，最后一个位置是刚飞出去的那张
   const pose = p => {
     if (p === 0) return ['translate(0,0) scale(1) rotate(0deg)', 1, 10];
-    if (p === n - 1) return ['translate(-70%,8%) scale(.9) rotate(-14deg)', 0, 11];
+    if (n > 2 && p === n - 1) return ['translate(-70%,8%) scale(.9) rotate(-14deg)', 0, 11];
     const k = Math.min(p, 3);
     return [`translate(${k * 6.5}%,${-k * 7}%) scale(${1 - k * 0.07}) rotate(${k * 2.4}deg)`, p > 2 ? 0 : 1 - k * 0.28, 10 - k];
   };
@@ -181,6 +184,7 @@ const player = (() => {
   }
   function syncVideo() {
     cards.forEach((c, i) => {
+      if (!c.dataset.src) return;
       const v = c.querySelector('video');
       if (i === cur && visible && !dialogOpen && !reduce) {
         const vv = ensureVideo(c);
@@ -190,17 +194,17 @@ const player = (() => {
   }
   function info(animate) {
     const c = cards[cur];
-    $('dIdx').textContent = String(cur + 1).padStart(2, '0');
-    const nameEl = $('dName');
-    nameEl.textContent = c.dataset.name;
+    idxEl.textContent = String(cur + 1).padStart(2, '0');
+    nameEl.textContent = nameOf(c);
     if (c.dataset.wip) {
       const t = document.createElement('span');
       t.className = 'wip';
       t.innerHTML = '<span class="zh-only">制作中</span><span class="en-only">WIP</span>';
       nameEl.appendChild(t);
     }
-    $('dArtist').textContent = c.dataset.artist;
-    if (animate) scramble(nameEl.firstChild ? { childNodes: [nameEl.firstChild] } : null, 520);
+    subEl.textContent = subOf(c);
+    if (goEl && c.dataset.href) goEl.href = c.dataset.href;
+    if (animate) scramble({ childNodes: [nameEl.firstChild] }, 520);
   }
   function layout(animate = true) {
     cards.forEach((c, i) => {
@@ -209,7 +213,7 @@ const player = (() => {
       c.style.transform = t; c.style.opacity = o; c.style.zIndex = z;
       c.tabIndex = p === 0 ? 0 : -1;
       c.setAttribute('aria-hidden', String(p !== 0));
-      c.setAttribute('aria-label', `${c.dataset.name}，${c.dataset.artist}`);
+      c.setAttribute('aria-label', `${nameOf(c)}，${subOf(c)}`);
     });
     dots.forEach((d, i) => {
       d.setAttribute('aria-selected', String(i === cur));
@@ -231,8 +235,14 @@ const player = (() => {
     timer = setTimeout(() => go(1), AUTO);
   }
 
-  function playCur() { const c = cards[cur]; dialogOpen = true; syncVideo(); restart(); player(c.dataset.src, `${c.dataset.name} / ${c.dataset.artist}`); }
-  window.addEventListener('playerclose', () => { dialogOpen = false; syncVideo(); restart(); });
+  // 点最前那张：游戏直接打开，MV 弹出播放
+  function openCur() {
+    const c = cards[cur];
+    if (c.dataset.href) { location.href = c.dataset.href; return; }
+    dialogOpen = true; syncVideo(); restart();
+    player(c.dataset.src, `${c.dataset.name} / ${c.dataset.sub}`);
+  }
+  window.addEventListener('playerclose', () => { if (!dialogOpen) return; dialogOpen = false; syncVideo(); restart(); });
 
   // 鼠标在卡片叠上滚轮 = 切换（每次滚动只切一张）
   let wheelLock = 0;
@@ -246,7 +256,7 @@ const player = (() => {
     go(d > 0 ? 1 : -1);
   }, { passive: false });
 
-  // 滑动切换；轻点最前那张 = 带声音播放，点后面的 = 切过去
+  // 滑动切换；轻点最前那张 = 打开，点后面的 = 切过去
   let x0 = null, swiped = false;
   deck.addEventListener('pointerdown', e => { x0 = e.clientX; swiped = false; });
   deck.addEventListener('pointerup', e => {
@@ -256,17 +266,17 @@ const player = (() => {
   });
   cards.forEach((c, i) => c.addEventListener('click', () => {
     if (swiped) return;
-    if (i === cur) playCur(); else { cur = i; layout(); }
+    if (i === cur) openCur(); else { cur = i; layout(); }
   }));
-  document.querySelector('.mv').addEventListener('keydown', e => {
+  root.addEventListener('keydown', e => {
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
   });
 
-  const mv = document.querySelector('.mv');
-  mv.addEventListener('pointerenter', () => { hover = true; restart(); });
-  mv.addEventListener('pointerleave', () => { hover = false; restart(); });
+  root.addEventListener('pointerenter', () => { hover = true; restart(); });
+  root.addEventListener('pointerleave', () => { hover = false; restart(); });
   new IntersectionObserver(es => { visible = es[0].isIntersecting; syncVideo(); restart(); }, { threshold: 0.35 }).observe(deck);
-  window.addEventListener('langchange', () => info(false));
+  window.addEventListener('langchange', () => layout(false));
   layout(false);
-})();
+}
+document.querySelectorAll('.mv').forEach(initDeck);

@@ -13,7 +13,7 @@
 <script>try{if(localStorage.getItem('lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
 <link rel="preload" href="assets/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=202612030057">
+<link rel="stylesheet" href="assets/site.css?v=202612030503">
 <style>
 /* ---------- 首屏 ---------- */
 .hero{padding-block:clamp(56px,11vh,128px) 0;display:flex;flex-direction:column;gap:clamp(40px,7vh,72px)}
@@ -33,15 +33,6 @@
 .role:hover em{color:var(--accent)}
 
 /* ---------- 游戏 ---------- */
-.game{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px 40px;align-items:center}
-.game .shot{display:block;border-radius:12px;overflow:hidden;aspect-ratio:2/1;background:#1E4B4E}
-.game .shot img{width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
-.game .shot:hover img{transform:scale(1.03)}
-.game .txt{display:flex;flex-direction:column;gap:14px}
-.game h3{font-size:clamp(26px,3vw,34px);font-weight:900}
-.game h3 small{display:block;font-family:var(--display);font-weight:600;font-stretch:85%;font-size:16px;color:var(--muted);margin-top:4px}
-.game p{color:var(--muted)}
-.game .proof{font-size:15px;color:var(--ink);border-left:3px solid var(--accent);padding-left:12px}
 .btn{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:11px 22px;border-radius:999px}
 .btn:hover{color:#fff;filter:brightness(1.06)}
 
@@ -72,16 +63,14 @@
 .dots button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .dots button i{position:absolute;inset:0;border-radius:inherit;background:#fff;transform-origin:0 50%;transform:scaleX(0)}
 .btn svg{margin-left:-4px}
+.deck-info .btn{align-self:flex-start;margin-top:16px}
+.games .card img{object-position:0 50%}
 .stage .lbl.left{transform-origin:100% 50%}
 .wip{display:inline-block;font-size:12.5px;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid currentColor;color:var(--accent);margin-left:10px;vertical-align:6px;font-weight:600}
 
 /* 跟手倾斜和反光 */
 [data-tilt]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .4s cubic-bezier(.2,.7,.2,1);will-change:transform}
 [data-tilt].tilting{transition:transform .08s linear}
-.game .shot{position:relative}
-.game .shot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
-  background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%)}
-.game .shot.tilting::after{opacity:1}
 
 dialog{border:0;padding:0;background:#000;border-radius:12px;width:min(1100px,94vw);max-width:none;overflow:hidden}
 dialog::backdrop{background:rgba(6,6,8,.85)}
@@ -113,7 +102,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
 .about dd{margin:0}
 
 @media (max-width:900px){
-  .game,.research,.about,.mv{grid-template-columns:1fr}
+  .research,.about,.mv{grid-template-columns:1fr}
   }
 @media (max-width:640px){
   .roles{grid-template-columns:1fr}
@@ -155,7 +144,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
         <b><span class="zh-only">AI 观察者</span><span class="en-only">AI watcher</span></b>
         <em>@JJBondBuilds</em>
       </a>
-      <a class="role" href="#work">
+      <a class="role" href="#games">
         <b><span class="zh-only">独立开发者</span><span class="en-only">Indie developer</span></b>
         <em><span class="zh-only">游戏</span><span class="en-only">Games</span></em>
       </a>
@@ -169,30 +158,39 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
   <section class="sec" id="work">
     <div class="sec-h"><h2><span class="zh-only">作品</span><span class="en-only">Work</span></h2></div>
 
-    <article class="game">
-      <a class="shot" data-tilt href="pelican-pedal-dash/" aria-label="打开鹈鹕飞骑 3D"><img src="assets/img/pelican.jpg" alt="鹈鹕飞骑 3D 游戏画面：戴头盔的鹈鹕在海港栈道上骑自行车" width="1200" height="576"></a>
-      <div class="txt">
-        <h3><span class="zh-only">鹈鹕飞骑 3D</span><span class="en-only">Pelican Pedal Dash</span><small><span class="zh-only">Pelican Pedal Dash</span><span class="en-only">鹈鹕飞骑 3D</span></small></h3>
-        <a class="btn" href="pelican-pedal-dash/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg><span class="zh-only">去玩</span><span class="en-only">Play it</span></a>
+    <div class="sub-h" id="games"><h3><span class="zh-only">游戏</span><span class="en-only">Games</span></h3></div>
+    <div class="mv games">
+      <div class="deck-col">
+      <div class="deck" data-tilt aria-roledescription="carousel" aria-label="游戏 Games">
+        <div class="dots" role="tablist" aria-label="选择游戏 Choose a game"></div>
+        <button class="card" type="button" data-href="pelican-fish-round/" data-name="鹈鹕外卖" data-name-en="Pelican Fish Round" data-sub="Pelican Fish Round" data-sub-en="鹈鹕外卖"><img src="assets/img/fish.jpg" alt="鹈鹕外卖游戏画面：鹈鹕骑车沿海边街道送鱼" width="1200" height="576"></button>
+        <button class="card" type="button" data-href="pelican-pedal-dash/" data-name="鹈鹕飞骑 3D" data-name-en="Pelican Pedal Dash" data-sub="Pelican Pedal Dash" data-sub-en="鹈鹕飞骑 3D"><img src="assets/img/pelican.jpg" alt="鹈鹕飞骑 3D 游戏画面：戴头盔的鹈鹕在海港栈道上骑自行车" width="1200" height="576"></button>
       </div>
-    </article>
+      </div>
+      <div class="deck-info" aria-live="polite">
+        <div class="count"><b class="d-idx">01</b><span>/ 02</span></div>
+        <h4 class="d-name">鹈鹕外卖</h4>
+        <p class="d-sub">Pelican Fish Round</p>
+        <a class="btn d-go" href="pelican-fish-round/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg><span class="zh-only">去玩</span><span class="en-only">Play it</span></a>
+      </div>
+    </div>
 
     <div class="sub-h" id="films"><h3>MV</h3></div>
     <div class="mv">
       <div class="deck-col">
-      <div class="deck" id="deck" data-tilt aria-roledescription="carousel" aria-label="MV">
-        <div class="dots" id="dDots" role="tablist" aria-label="选择 MV Choose a video"></div>
-        <button class="card" type="button" data-src="assets/video/bohemian.mp4" data-name="Bohemian Rhapsody" data-artist="Queen"><img src="assets/video/bohemian.jpg" alt="Bohemian Rhapsody MV"></button>
-        <button class="card" type="button" data-src="assets/video/shentan.mp4" data-name="神探" data-artist="丁世光"><img src="assets/video/shentan.jpg" alt="神探 MV"></button>
-        <button class="card" type="button" data-src="assets/video/cai.mp4" data-name="猜" data-artist="韦礼安"><img src="assets/video/cai.jpg" alt="猜 MV"></button>
-        <button class="card" type="button" data-src="assets/video/dongbu.mp4" data-name="懂不？" data-artist="艾志恒 Asen"><img src="assets/video/dongbu.jpg" alt="懂不 MV"></button>
-        <button class="card" type="button" data-src="assets/video/qichong.mp4" data-name="七重人格" data-artist="华晨宇" data-wip="1"><img src="assets/video/qichong.jpg" alt="七重人格 MV"></button>
+      <div class="deck" data-tilt aria-roledescription="carousel" aria-label="MV">
+        <div class="dots" role="tablist" aria-label="选择 MV Choose a video"></div>
+        <button class="card" type="button" data-src="assets/video/bohemian.mp4" data-name="Bohemian Rhapsody" data-sub="Queen"><img src="assets/video/bohemian.jpg" alt="Bohemian Rhapsody MV"></button>
+        <button class="card" type="button" data-src="assets/video/shentan.mp4" data-name="神探" data-sub="丁世光"><img src="assets/video/shentan.jpg" alt="神探 MV"></button>
+        <button class="card" type="button" data-src="assets/video/cai.mp4" data-name="猜" data-sub="韦礼安"><img src="assets/video/cai.jpg" alt="猜 MV"></button>
+        <button class="card" type="button" data-src="assets/video/dongbu.mp4" data-name="懂不？" data-sub="艾志恒 Asen"><img src="assets/video/dongbu.jpg" alt="懂不 MV"></button>
+        <button class="card" type="button" data-src="assets/video/qichong.mp4" data-name="七重人格" data-sub="华晨宇" data-wip="1"><img src="assets/video/qichong.jpg" alt="七重人格 MV"></button>
       </div>
       </div>
       <div class="deck-info" aria-live="polite">
-        <div class="count"><b id="dIdx">01</b><span>/ 05</span></div>
-        <h4 id="dName">Bohemian Rhapsody</h4>
-        <p id="dArtist">Queen</p>
+        <div class="count"><b class="d-idx">01</b><span>/ 05</span></div>
+        <h4 class="d-name">Bohemian Rhapsody</h4>
+        <p class="d-sub">Queen</p>
       </div>
     </div>
   </section>
@@ -242,7 +240,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
   <div class="bar"><span id="ptitle"></span><button type="button" id="pclose"><span class="zh-only">关闭</span><span class="en-only">Close</span></button></div>
 </dialog>
 
-<script src="assets/home.js?v=202612030057"></script>
-<script type="module" src="assets/research3d.js?v=202612030057"></script>
+<script src="assets/home.js?v=202612030503"></script>
+<script type="module" src="assets/research3d.js?v=202612030503"></script>
 </body>
 </html>
