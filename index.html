@@ -13,7 +13,7 @@
 <script>try{if(localStorage.getItem('lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
 <link rel="preload" href="assets/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=202611301951">
+<link rel="stylesheet" href="assets/site.css?v=202612030044">
 <style>
 /* ---------- 首屏 ---------- */
 .hero{padding-block:clamp(56px,11vh,128px) 0;display:flex;flex-direction:column;gap:clamp(40px,7vh,72px)}
@@ -82,6 +82,14 @@
 .game .shot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
   background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%)}
 .game .shot.tilting::after{opacity:1}
+.art .card{justify-self:center;width:min(330px,100%);position:relative;display:block;border-radius:14px;overflow:hidden;aspect-ratio:3/4;background:#0a0c10;box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
+.art .card img{width:100%;height:100%;object-fit:cover}
+.art .card::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.12;transition:opacity .3s;
+  background:linear-gradient(115deg,transparent 20%,#5ee7ff 36%,#c86bff 48%,#ffd36b 60%,transparent 76%) var(--gx,50%) var(--gy,50%)/250% 250%}
+.art .card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(360px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.22),transparent 55%)}
+.art .card.tilting::before{opacity:.55}
+.art .card.tilting::after{opacity:1}
 
 dialog{border:0;padding:0;background:#000;border-radius:12px;width:min(1100px,94vw);max-width:none;overflow:hidden}
 dialog::backdrop{background:rgba(6,6,8,.85)}
@@ -114,6 +122,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
 
 @media (max-width:900px){
   .game,.research,.about,.mv{grid-template-columns:1fr}
+  .art .card{justify-self:start}
 }
 @media (max-width:640px){
   .roles{grid-template-columns:1fr}
@@ -174,6 +183,14 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
       <div class="txt">
         <h3><span class="zh-only">鹈鹕飞骑 3D</span><span class="en-only">Pelican Pedal Dash</span><small><span class="zh-only">Pelican Pedal Dash</span><span class="en-only">鹈鹕飞骑 3D</span></small></h3>
         <a class="btn" href="pelican-pedal-dash/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg><span class="zh-only">去玩</span><span class="en-only">Play it</span></a>
+      </div>
+    </article>
+
+    <article class="game art">
+      <a class="card" data-tilt href="holocard/" aria-label="打开孤睾英雄全息闪卡"><img src="assets/img/holocard.jpg" alt="全息闪卡：Dario 的肖像，暗色背景上有虹彩光纹，底部写着孤睾英雄" width="720" height="960" loading="lazy"></a>
+      <div class="txt">
+        <h3>孤睾英雄<small><span class="zh-only">Dario · 全息闪卡</span><span class="en-only">Dario · Holo card</span></small></h3>
+        <a class="btn" href="holocard/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 2.8 3.8 7.4v9.2l8.2 4.6 8.2-4.6V7.4zM3.8 7.4 12 12l8.2-4.6M12 12v9.2"/></svg><span class="zh-only">去看</span><span class="en-only">View</span></a>
       </div>
     </article>
 
@@ -242,7 +259,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
   <div class="bar"><span id="ptitle"></span><button type="button" id="pclose"><span class="zh-only">关闭</span><span class="en-only">Close</span></button></div>
 </dialog>
 
-<script src="assets/home.js?v=202611301951"></script>
-<script type="module" src="assets/research3d.js?v=202611301951"></script>
+<script src="assets/home.js?v=202612030044"></script>
+<script type="module" src="assets/research3d.js?v=202612030044"></script>
 </body>
 </html>
