@@ -240,7 +240,7 @@ function initDeck(root) {
     const c = cards[cur];
     if (c.dataset.href) { location.href = c.dataset.href; return; }
     dialogOpen = true; syncVideo(); restart();
-    player(c.dataset.src, `${c.dataset.name} / ${c.dataset.sub}`);
+    player(c.dataset.full || c.dataset.src, `${nameOf(c)} / ${subOf(c)}`);
   }
   window.addEventListener('playerclose', () => { if (!dialogOpen) return; dialogOpen = false; syncVideo(); restart(); });
 
