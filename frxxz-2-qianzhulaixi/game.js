@@ -58,9 +58,14 @@ function home(){
   set('#record',save.runs?'最佳 '+clock(save.best)+' · 斩 '+save.kills+(save.win?' · 守住 '+save.win+' 次':''):'尚未开启洞府大阵');
   $('#startBtn').disabled=false;
 }
+function syncView(){
+  if(!g)return;
+  const unit=Math.min(innerWidth,innerHeight)/390;
+  g.viewW=innerWidth/unit;g.viewH=innerHeight/unit;
+}
 function start(replay=false,seed){
   if(save.sound){Sound.unlock();Sound.blip()}closePanel();
-  g=QZ.newGame(seed);g.bags=[];g.thoughts=new Set();g.lastThought=-30;sayEnd=0;sceneTime=0;hitstop=0;
+  g=QZ.newGame(seed);syncView();g.bags=[];g.thoughts=new Set();g.lastThought=-30;sayEnd=0;sceneTime=0;hitstop=0;
   if(save.sound)Sound.startMusic();
   if(replay||!save.seen){visible('intro');scene(0)}
   else begin();
@@ -142,14 +147,14 @@ function choosePanel(){
     const b=document.createElement('button');b.className='card';b.type='button';
     const a=art[id]||{name:'回气丹',first:'回复 30 气血'},lv=(g.ranks[id]||0)+1;
     const nm=document.createElement('strong');nm.textContent=a.name;
-    const ds=document.createElement('span');ds.className='desc';ds.textContent=lv===1?a.first:a.up;
-    b.append(id===16?View.icon('pill'):iconEl(id),nm);
-    if(lv===1&&id!==16){const t=document.createElement('em');t.className='new-tag';t.textContent='新';b.append(t)}
-    else if(id!==16)b.append(pipsEl(lv,5));
-    b.append(ds);b.title=id===16?'':evoHint(id);b.addEventListener('click',()=>select(k));cards.append(b);
+    const ds=document.createElement('span');ds.className='desc';ds.textContent=a.levels?.[lv-1]??(lv===1?a.first:a.up);
+    b.append(id===QZ.healId?View.icon('pill'):iconEl(id),nm);
+    if(lv===1&&id!==QZ.healId){const t=document.createElement('em');t.className='new-tag';t.textContent='新';b.append(t)}
+    else if(id!==QZ.healId)b.append(pipsEl(lv,a.max));
+    b.append(ds);b.title=id===QZ.healId?'':evoHint(id);b.addEventListener('click',()=>select(k));cards.append(b);
   });
   for(const id of g.choices){
-    if(id>=8&&id<16&&!g.ranks[id]){
+    if(id>=8&&id<QZ.healId&&!g.ranks[id]){
       const k=g.slots.find(i=>art[i].pair===id&&!g.evolved[i]);
       if(k!=null){think('pair',art[id].name+'……正合我的'+art[k].name+'。');break}
     }
@@ -173,7 +178,7 @@ function chest(){
     else{
       li.append(iconEl(r.id,32),r.evo?art[r.id].evo:art[r.id].name);
       if(r.evo){li.className='evo';const s=document.createElement('small');s.textContent='进化';li.append(s)}
-      else li.append(pipsEl(r.rank,5,r.from));
+      else li.append(pipsEl(r.rank,art[r.id].max,r.from));
     }
     list.append(li);
   }
@@ -198,7 +203,7 @@ function pause(){
     set(id+'H',(i?'功法':'武器')+'　'+ids.length+'/5');
     for(const k of ids){
       const a=art[k],li=document.createElement('li'),box=document.createElement('div'),nm=document.createElement('b');
-      nm.textContent=g.evolved[k]?a.evo:a.name;box.append(nm,pipsEl(g.ranks[k],5,g.ranks[k]));
+      nm.textContent=g.evolved[k]?a.evo:a.name;box.append(nm,pipsEl(g.ranks[k],a.max,g.ranks[k]));
       if(!i){
         const hint=document.createElement('span');hint.textContent=g.evolved[k]?a.effect:evoHint(k);
         if(g.ranks[a.pair])hint.className='ok';
@@ -249,6 +254,7 @@ function events(){
       case 'gem':g.pickStep=g.t-g.pickT<.6?g.pickStep+1:0;g.pickT=g.t;Sound.pickup(g.pickStep);break;
       case 'kill':Sound.kill();break;
       case 'hit':Sound.hit(false);break;
+      case 'inherited':Sound[a]();break;
       case 'cast':[Sound.slash,Sound.knife,Sound.brickHit,Sound.flag,Sound.ring,Sound.thread,Sound.fire][a]();break;
       case 'hurt':Sound.hurt();break;
       case 'dead':Sound.heart();break;
@@ -350,7 +356,7 @@ document.addEventListener('visibilitychange',()=>{
   last=performance.now();acc=0;
 });
 window.addEventListener('resize',()=>{
-  View.resize();
+  View.resize();syncView();
   if(g&&(screen==='play'||screen==='result'))View.battle(g,null);
 });
 View.init().then(()=>{

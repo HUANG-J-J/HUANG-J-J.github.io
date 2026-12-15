@@ -27,7 +27,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
       frame('spark',s.x,s.y,13,0,t*4,.95);
       return;
     }
-    const width=s.track?48:s.kind==='gold'?37:43;
+    const width=s.kind==='gold'?37:43;
     for(let i=0;i<(s.tail?.length||0);i+=2){
       const f=s.tail[i];
       frame('gold_blade',f.x,f.y,width*.87,.5,f.a,.08+i*.035,undefined,.89);
@@ -38,11 +38,6 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
   function zones(z,t){
     const {x,y,r}=z,age=z.max-z.life,alpha=clamp(z.life*3.6);
     switch(z.type){
-      case 'thread':{
-        const a=atan2(z.to.y-y,z.to.x-x),d=hypot(z.to.x-x,z.to.y-y);
-        frame('silk',(x+z.to.x)/2,(y+z.to.y)/2,d/.68,(age*2)%1,a,(z.web?.68:.94)*alpha,24);
-        break;
-      }
       case 'mist':{
         const f=(t*.78+x*.01+20)%1;
         const k=1-Math.abs(1-2*(f<0?f+1:f));
@@ -54,32 +49,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
         break;
       }
       case 'fire':
-        frame(z.flame?'inferno':'fire',x,y,r*1.64,(age*2+x*.04+60)%1,0,.66*alpha,1.8*r,.5,.8);break;
-      case 'meteor':{
-        const f=clamp(z.next/(z.max-.17));
-        const dx=z.flame?62:z.from.x-x,dy=z.flame?-174:z.from.y-y;
-        const a=atan2(-dy+(z.flame?0:cos(f*PI)*122),-dx);
-        const px=x+dx*f,py=y+dy*f-(z.flame?0:sin(f*PI)*39);
-        glow(px,py,24,'#ff8c2b88');
-        frame('ember',px,py,z.flame?64:50,(age*4)%1,a,1,undefined,.76);
-        break;
-      }
-    }
-  }
-  function orbit(g){
-    const p=g.p;
-    if(g.evolved[3])base('qingjiao_flag',p.x-11*p.face,p.y-11,1.06,g.t*6,p.face,.97);
-    for(const o of g.orbit||[]){
-      if(o.id===3){
-        const r=hypot(o.x-p.x,o.y-p.y),n=o.evo?12:8,scale=o.evo?1.1:.87;
-        for(let i=n;i>=1;i--){
-          const a=o.a+i*(12.5*scale/r),x=p.x+cos(a)*r,y=p.y+sin(a)*r;
-          turned(i===n?'qingjiao_tail':'qingjiao_body',x,y,a-PI/2,scale,0,1-i*.024);
-        }
-        turned('qingjiao_head',o.x,o.y,o.a-PI/2,scale*1.13,r>62?1:0);
-      }else{
-        frame('buckler',o.x,o.y,o.evo?35:31,(g.t*2+o.a/7)%1,o.a,1);
-      }
+        frame('fire',x,y,r*1.64,(age*2+x*.04+60)%1,0,.66*alpha,1.8*r,.5,.8);break;
     }
   }
   const ramp=(t,duration)=>clamp(t/duration);
@@ -93,13 +63,6 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
       }
       case 'domain':
         frame('jade_domain',x,y,r*(1.58+.67*k),k,f.a*.1+k*.67,fade*.97);break;
-      case 'volley':
-        frame('gold_storm',x,y,r*1.23,k,f.a,fade*.92,undefined,.07);break;
-      case 'lash':
-        if(f.evo)frame('fx_qingjiao_lash',x,y,r*2.4,k,f.a,fade*.8);
-        frame('jade_wave',x,y,r*2.13,k,f.a+k*1.35,fade*(f.evo?.82:.96));break;
-      case 'web':
-        frame('silk_web',x,y,2*r,k,f.a,.59*fade);break;
       case 'claw':
         if(f.last)frame('twin_dragons',x,y,r*5.1,k,0,fade);
         else{
@@ -108,14 +71,8 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
           frame('claw',x,y,r*2.8,k,0,fade);
         }
         break;
-      case 'bastion':
-        frame('bastion',p.x,p.y,r*2.3,k,g.t*3.45,fade*.76);break;
       case 'bind':frame(f.key,x,y-7,r*2.2,k,0,fade*.74);break;
       case 'pillar':frame('fire',x,y,r*1.6,k,0,fade*.77,r*1.85,.5,.85);break;
-      case 'fire':
-        frame('fx_fire',x,y,r*2.15,k,0,fade,1.96*r,.5,.7);break;
-      case 'inferno':
-        frame('inferno',x,y,r*1.94,k,0,fade,r*2.42,.5,.88);break;
       case 'beam':{
         const a=atan2(f.to.y-y,f.to.x-x),d=hypot(f.to.y-y,f.to.x-x);
         frame('ray',x,y,d*1.07,k,a,fade,78,.04);
@@ -194,7 +151,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
   const ground=new Set(['union','web','element','ring','bastion','lash','domain','pillar','dash']);
   function field(g){
     if(g.ritual>0)frame('union',g.p.x,g.p.y,171,(g.t*1.2)%1,g.t*.3,.45);
-    for(const z of g.zones)if(z.type!=='meteor')zones(z,g.t);
+    for(const z of g.zones)zones(z,g.t);
     if(g.barrier){
       const b=g.barrier;frame('earth',b.x,b.y,2.44*b.r,.61,0,clamp((b.until-g.t)*2));
     }
@@ -219,8 +176,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
     ctx.globalAlpha=1;
   }
   function action(g){
-    orbit(g);
-    for(const z of g.zones)if(z.type==='meteor')zones(z,g.t);
+    Inherited.draw(g,ctx,base);
     for(const s of g.shots)if(!s.enemy)projectiles(s,g.t);
     for(const f of g.fx)if(!ground.has(f.type)&&f.type!=='num')effect(g,f);
     // 危险轨道与飞弹最后画，范围从屏外延伸进来的也要看得见。

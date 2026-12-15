@@ -1,6 +1,7 @@
 /* 千竹来袭 | 固定步长的战斗规则。无 DOM，可用同一套逻辑做整局模拟。 */
 'use strict';
 const QZ = (() => {
+  const shared=typeof module!=='undefined'?require('./inherited.js'):Inherited;
   const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hypot = Math.hypot;
   const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 600, bossAt = 540;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi,v));
@@ -16,13 +17,13 @@ const QZ = (() => {
   ].map(([name,id,color,title,text],i)=>({name,id,color,title,text,...point({x:0,y:0},i*TAU/5-PI/2,radius)}));
   const arts = [
     ['青元剑芒','icon_qingyuan','剑气自动斩向近敌','剑气更宽，追加连斩','青元剑域','周身每隔片刻迸发剑气，连斩八方。',0],
-    ['金蚨子母刃','blade_mother','子刃追击，贯穿敌阵','子刃增多，出手更快','八刃归宗','八刃穿梭索敌，不再回手。',1],
+    shared.definition(1),
     ['乌龙夺','jade_claw','双爪专袭精英与强敌','双爪重击，伤害提高','双龙绞杀','巨爪反复夹击强敌，每第三击震荡周围。',2],
-    ['青蛟旗','pennant','青蛟绕身，扫开近敌','蛟影更大，横扫更快','青蛟出海','青蛟不断游走，周期性向外甩尾。',1],
-    ['青红珠','bead','在身后留下腐蚀雾气','雾气范围与持续增加','幻影毒踪','残影引诱傀儡聚拢，在雾中持续受损。',3],
-    ['透明丝线','thread','在走过的路上布下丝线','丝线留存更久，伤害提高','天罗地网','交织丝线割伤并拖慢穿行的敌人。',3],
-    ['火弹术','fireball','向密集处发出爆裂火弹','增加火弹数量和爆炸范围','焚天火雨','火弹成串落下，爆炸后留下火海。',4],
-    ['玄铁飞天盾','shield','旋盾护身，推开傀儡','增加盾面和撞击威力','玄铁重围','四面铁盾震开敌群，挡下普通飞弹。',0],
+    shared.definition(3),
+    ['青红珠','item_lingzhu','在身后留下腐蚀雾气','雾气范围与持续增加','幻影毒踪','残影引诱傀儡聚拢，在雾中持续受损。',3],
+    shared.definition(5),
+    shared.definition(6),
+    shared.definition(7),
     ['青元剑诀','ring','受到的伤害降低 6%','受到的伤害再降 6%'],
     ['控物术','icon_sense','法器冷却缩短 6%','法器冷却再减 6%'],
     ['天眼术','mirror','会心几率增加 8%','会心几率再加 8%'],
@@ -30,8 +31,15 @@ const QZ = (() => {
     ['御风诀','icon_blink','攻击范围扩大 7%','攻击范围再增 7%'],
     ['长春功','icon_spring','每 5 秒回复 1.5 点气血','每 5 秒多回 1.5 点气血'],
     ['神识','bottle','吸取灵气更远，经验增加 8%','吸取更远，经验再增 8%'],
-    ['护盾符','talisman','气血上限提高 22 并回复','气血上限再加 22 并回复']
-  ].map(([name,icon,first,up,evo,effect,pair],id)=>({id,name,icon,first,up,evo,effect,pair:pair==null?null:pair+8}));
+    ['护盾符','talisman','气血上限提高 22 并回复','气血上限再加 22 并回复'],
+    ['混元珠','bead','投射物 +1','投射物再加 1'],
+    ['培元丹','cultivation_pill','气血上限 +20','气血上限再加 20']
+  ].map((item,id)=>{
+    if(!Array.isArray(item))return item;
+    const [name,icon,first,up,evo,effect,pair]=item;
+    return {id,name,icon,first,up,evo,effect,max:id===shared.pairs.beads?2:5,pair:pair==null?null:pair+8};
+  });
+  const healId=arts.length;
   const kinds = {
     beast: [14,35,10,7,1], swift:[10,53,8,6,1], archer:[28,29,10,9,2],
     bomb:[17,43,9,15,2], guard:[92,26,14,14,3], elite:[390,32,18,18,10],
@@ -44,12 +52,13 @@ const QZ = (() => {
     let n = seed>>>0;
     const rnd=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
     const g={rnd,silent,tick:0,t:0,mode:'play',p:{x:0,y:shieldRadius+1,face:1,hp:100,max:100,hurt:0,move:0,phase:0},
-      kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(16).fill(0),evolved:Array(8).fill(false),
+      kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(8).fill(false),
       slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false})),
-      enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],trail:[],enemyId:0,numberCount:0,
+      enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
       spawnIn:.3,eliteAt:50,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
-      boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0,trailAt:0};
+      boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0};
     g.ranks[0]=1;
+    g.inherited=shared.create(g,hit,event);
     for(let i=0;i<5;i++) spawn(g,'beast',i*TAU/5+.3,109+i*18);
     return g;
   }
@@ -134,7 +143,7 @@ const QZ = (() => {
     const hp=boss?base:Math.round(base*((elite?1.1:.8)+scale*2.6+scale*scale*(elite?7.5:9.2)+Math.max(0,scale-.43)*3.4));
     let e={...q,kind,id:g.enemyId++,v:v*(boss?1:1.08+.22*g.rnd()+scale*.58),r:size,
       power:power*(.72+scale*.23),hp,max:hp,xp:Math.round(xp*(1+Math.min(1.86,Math.max(0,g.t-46)/110))),face:q.x>g.p.x?-1:1,flash:0,attackAt:g.t+.9+g.rnd()*1.7,
-      stop:0,slow:0,state:'move',next:0,pattern:0,age:0,shieldAt:0,flagAt:0,ax:0,ay:0,step:0,boss,elite};
+      stop:0,slow:0,state:'move',next:0,pattern:0,age:0,kx:0,ky:0,ax:0,ay:0,step:0,boss,elite};
     g.enemies.push(e);
     return e;
   }
@@ -175,13 +184,13 @@ const QZ = (() => {
     }
   }
   function candidates(g){
-    const pool=arts.filter(({id})=>g.ranks[id]<5&&(g.ranks[id]||(id<8?g.slots:g.passives).length<5)).map(a=>a.id);
+    const pool=arts.filter(({id,max})=>g.ranks[id]<max&&(g.ranks[id]||(id<8?g.slots:g.passives).length<5)).map(a=>a.id);
     for(let i=pool.length-1;i>0;i--){
       const j=Math.floor(g.rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
     }
     const choices=pool.slice(0,3),owned=g.slots.filter(i=>g.ranks[i]<5);
     if(owned.length&&!choices.some(i=>owned.includes(i)))choices[2]=owned[Math.floor(g.rnd()*owned.length)];
-    return choices.length?choices:[16]; // 满配后沿用前作的回气丹选项
+    return choices.length?choices:[healId]; // 满配后沿用前作的回气丹选项
   }
   function heal(g,n){
     const p=g.p,h=Math.min(n,p.max-p.hp);p.hp+=h;
@@ -191,7 +200,9 @@ const QZ = (() => {
     if(!g.ranks[id])(id<8?g.slots:g.passives).push(id);
     g.ranks[id]++;
     if(id===15){g.p.max+=22;heal(g,22)}
-    if(id<8)g.cd[id]=.06;
+    if(id===shared.pairs.pill){g.p.max+=20;heal(g,20)}
+    if(id<8&&!shared.names[id])g.cd[id]=.06;
+    if(shared.names[id]&&g.ranks[id]===1)g.cd[id]=.4;
   }
   function canEvolve(g,id){return g.ranks[id]>=5 && g.ranks[arts[id].pair]>0 && !g.evolved[id]}
   function level(g){
@@ -203,7 +214,7 @@ const QZ = (() => {
   }
   function choose(g,index){
     if(g.mode!=='choose'||!Number.isInteger(index)||g.choices[index]==null)return false;
-    let id=g.choices[index];if(id===16)heal(g,30);else upgrade(g,id);g.choices=[];g.mode='play';event(g,'pick',id);return true;
+    let id=g.choices[index];if(id===healId)heal(g,30);else upgrade(g,id);g.choices=[];g.mode='play';event(g,'pick',id);return true;
   }
   function cache(g){
     const evo=g.slots.find(i=>canEvolve(g,i)),rolled=[],roll=g.rnd();
@@ -213,7 +224,7 @@ const QZ = (() => {
       event(g,'evolve',evo);fx(g,'ring',g.p,1,{color:'#ffd166',r:110});
     }
     while(rolled.length<total){
-      const a=[...g.slots,...g.passives].filter(i=>g.ranks[i]<5);
+      const a=[...g.slots,...g.passives].filter(i=>g.ranks[i]<arts[i].max);
       if(!a.length)break;
       const id=a[Math.floor(a.length*g.rnd())];upgrade(g,id);rolled.push({id,rank:g.ranks[id]});
     }
@@ -306,7 +317,7 @@ const QZ = (() => {
   function cast(g,id,l,evo,m){
     const p=g.p,t=g.t,near=nearest(g,p),a=near?angle(p,near):g.aim;
     let cd=1;
-    if(!near&&![3,4,5,7].includes(id))return .12;
+    if(!near&&id!==4)return .12;
     switch(id){
       case 0:{
         const r=(61+5*l)*m;
@@ -325,57 +336,19 @@ const QZ = (() => {
         if(evo){aoe(g,p,54*m,20);fx(g,'domain',p,.43,{a,r})}
         cd=evo?.46:1.05-.05*l;break;
       }
-      case 1:{
-        const n=evo?8:1+l;
-        if(evo)fx(g,'volley',p,.43,{a,r:66*m});
-        for(let i=0;i<n;i++){
-          const target=nearest(g,point(p,TAU*i/n,70),280)||near;
-          shoot(g,'blade',p,angle(p,target)+(i-(n-1)/2)*.09,202,8+l*3,evo?1.26:.85,5,{target,left:evo?4:1+Math.floor(l/3),track:evo});
-        }
-        cd=evo?1.26:1.38-.09*l;break;
-      }
       case 2:{
         const q=nearest(g,p,360,true)||near;
         const n=evo?3:1;
         for(let j=0;j<n;j++)zone(g,'claw',q,24*m,.4+j*.16,35+l*22,{target:q,next:.09+j*.16,last:evo&&j===2});
         cd=evo?1.05:1.75-.105*l;break;
       }
-      case 3:{
-        const r=(evo?96:43+5*l)*m;
-        aoe(g,p,r,22+l*9,10,1.5);
-        fx(g,'lash',p,.53,{a,r,evo});
-        cd=evo?1.12:2.5-.17*l;break;
-      }
       case 4:{
         const q=point(p,g.aim+PI,16);
         zone(g,'mist',q,(26+4*l)*m,2.3+l*.28,5+l*2,{bait:evo});
         cd=evo?.7:1.55-l*.114;break;
       }
-      case 5:{
-        const prev=g.trail[g.trail.length-(evo?6:3)]||point(p,g.aim+PI,46);
-        const k=d2(p,prev)<540, b=k?a+PI/2:angle(prev,p);
-        const q=k?point(p,b+PI,37*m):prev, to=point(p,b,(evo?55:34)*m);
-        zone(g,'thread',q,5,1.45+.2*l,5+3.7*l,{to,web:evo});
-        if(evo)fx(g,'web',p,.76,{a:b,r:63*m});
-        if(evo)zone(g,'thread',point(p,b+1.57,59),5,1.2,17,{to:point(p,b-1.57,59),web:true});
-        cd=evo?.46:1.14-l*.075;break;
-      }
-      case 6:{
-        let target=near,most=0;
-        for(let i=0;i<g.enemies.length;i+=5){
-          const e=g.enemies[i];if(e.hp<=0||d2(e,p)>240**2)continue;
-          let n=0;for(const x of g.enemies)if(d2(e,x)<2304)n++;
-          if(n>most){most=n;target=e}
-        }
-        for(let i=0;i<(evo?6:Math.ceil(l/2));i++){
-          const q=point(target,i*2.4,i*9);
-          zone(g,'meteor',q,(27+3*l)*m,.45+.09*i,15+l*6,{next:.28+.09*i,flame:evo,from:{x:p.x,y:p.y}});
-        }
-        cd=evo?1.1:1.74-.07*l;break;
-      }
-      case 7:if(evo)fx(g,'bastion',p,.68,{r:43*m});cd=1.35;break;
     }
-    if(id!==7)event(g,'cast',id);
+    event(g,'cast',id);
     return cd*(1-.06*g.ranks[9]);
   }
   function segment(o,a,b){
@@ -384,28 +357,13 @@ const QZ = (() => {
     return (o.x-a.x-k*x)**2+(o.y-a.y-k*y)**2;
   }
   function combat(g){
-    const p=g.p,t=g.t,m=1+g.ranks[12]*.07;
-    if(t>=g.trailAt){g.trailAt=t+.18;g.trail.push({x:p.x,y:p.y});if(g.trail.length>7)g.trail.shift()}
+    const m=1+g.ranks[12]*.07;
     for(const id of g.slots){
+      if(shared.names[id])continue;
       g.cd[id]-=dt;
       if(g.cd[id]<=0)g.cd[id]=cast(g,id,g.ranks[id],g.evolved[id],m);
     }
-    g.orbit=[];
-    for(let id of [3,7]){
-      const l=g.ranks[id],evo=g.evolved[id];
-      if(!l)continue;
-      const count=id===3?1:evo?4:Math.ceil(l/2),r=(id===3?(evo?59+21*sin(t*5):49):32)*m;
-      for(let j=0;j<count;j++){
-        const a=(id===3?-3.2:3.45)*t+TAU*j/count;
-        const pos=point(p,a,r);
-        g.orbit.push({...pos,a,id,evo});
-        const timer=id===3?'flagAt':'shieldAt';
-        for(const e of g.enemies){
-          if(e.hp<=0||e[timer]>t||d2(e,pos)>(e.r+(id===3?18:13))**2)continue;
-          hit(g,e,(6+l*3)*(evo?1.8:1)*(e.boss?1.75:1),id===3?3:12);e[timer]=t+.33;
-        }
-      }
-    }
+    g.inherited.step(dt);
   }
   function zones(g){
     g.bait=null;
@@ -420,14 +378,6 @@ const QZ = (() => {
         let q=z.target.hp>0?z.target:nearest(g,z,128,true);
         if(q){hit(g,q,z.damage*(q.boss?.79:1));if(z.last)aoe(g,q,49,z.damage*.45,7)}
         fx(g,'claw',q||z,z.last?.49:.33,{r:z.r,last:z.last});z.life=0;
-      } else if(z.type==='meteor'){
-        aoe(g,z,z.r,z.damage,2);fx(g,z.flame?'inferno':'fire',z,.41,{r:z.r});
-        if(z.flame)zone(g,'fire',z,31,1.35,10);
-        z.life=0;
-      } else if(z.type==='thread'){
-        for(const e of g.enemies)if(e.hp>0&&segment(e,z,z.to)<(e.r+5)**2){
-          hit(g,e,z.damage*(e.boss?1.55:1));if(z.web&&!e.boss)e.slow=g.t+.42;
-        }
       } else if(z.type==='mist'||z.type==='fire'){
         aoe(g,z,z.r,z.damage,0,z.type==='mist'?1.6:1);
       }
@@ -442,20 +392,18 @@ const QZ = (() => {
         if(!s.tail)s.tail=[];
         if(g.tick%2===0){s.tail.push({x:s.x,y:s.y,a:s.a});if(s.tail.length>5)s.tail.shift()}
       }
-      if(s.kind==='blade'&&s.target&&s.target.hp>0&&s.target!==s.prev)s.a=angle(s,s.target);
       s.x+=cos(s.a)*s.v*dt;s.y+=sin(s.a)*s.v*dt;
       if(s.enemy){
         if(g.ritual>0){s.enemy=false;s.a+=PI;s.damage=50;continue}
-        if((g.barrier&&d2(s,g.barrier)<g.barrier.r**2)||(g.evolved[7]&&g.orbit.some(q=>q.id===7&&d2(q,s)<15**2))){
+        if(g.barrier&&d2(s,g.barrier)<g.barrier.r**2){
           s.life=0;fx(g,'burst',s,.2,{r:5,color:'#ffce74'});continue;
         }
         if(d2(g.p,s)<(s.r+7)**2){hurt(g,s.damage,'shot');s.life=0}
       }else{
         for(const e of g.enemies){
           if(e.hp<=0||s.prev===e||d2(s,e)>(s.r+e.r)**2)continue;
-          hit(g,e,s.damage*(e.boss&&s.kind==='blade'?.8:1),2);s.prev=e;
+          hit(g,e,s.damage,2);s.prev=e;
           if(!s.left||--s.left===0){s.life=0;break}
-          if(s.track){s.target=nearest(g,s,158,false,e);if(s.target)break}
         }
       }
     }
@@ -618,6 +566,10 @@ const QZ = (() => {
       const e=list[i];
       if(e.hp<=0&&!e.boss){list.splice(i,1);continue}
       if(e.hp<=0)continue;
+      if(e.kx||e.ky){
+        e.x+=e.kx*dt;e.y+=e.ky*dt;
+        e.kx=Math.abs(e.kx)<.05?0:e.kx*.84;e.ky=Math.abs(e.ky)<.05?0:e.ky*.84;
+      }
       ai(g,e);
       if(g.mode!=='play')break;
       if(g.tick%3||e.boss)continue;
@@ -661,8 +613,8 @@ const QZ = (() => {
   // 结局清场独立处理，不触发伤害、经验、装备与击杀奖励。
   function strike(g){
     if(g.mode!=='outro'||g.struck)return;
-    g.struck=true;g.orbit=[];g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
+    g.struck=true;g.inherited=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,breaks,order};
+  return {healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,breaks,order};
 })();
 if(typeof module!=='undefined')module.exports=QZ;
