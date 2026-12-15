@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1a1014">
 <link rel="icon" href="data:,">
 <title>千竹来袭 · 凡人修仙传同人第二部</title>
-<script>window.BUILD = "12.15-2";</script>
+<script>window.BUILD = "12.15-3";</script>
 <script>
   if (location.protocol === 'https:' && !navigator.webdriver) {
     const counter = document.createElement('script');
@@ -16,15 +16,16 @@
     document.head.append(counter);
   }
 </script>
-<link rel="stylesheet" href="style.css?v=12.15-2">
-<script defer src="atlas.js?v=12.15-2"></script>
-<script defer src="inherited.js?v=12.15-2"></script>
-<script defer src="engine.js?v=12.15-2"></script>
-<script defer src="sound.js?v=12.15-2"></script>
-<script defer src="effects-atlas.js?v=12.15-2"></script>
-<script defer src="effects.js?v=12.15-2"></script>
-<script defer src="paint.js?v=12.15-2"></script>
-<script defer src="game.js?v=12.15-2"></script>
+<link rel="stylesheet" href="style.css?v=12.15-3">
+<script defer src="atlas.js?v=12.15-3"></script>
+<script defer src="inherited.js?v=12.15-3"></script>
+<script defer src="terrain.js?v=12.15-3"></script>
+<script defer src="engine.js?v=12.15-3"></script>
+<script defer src="sound.js?v=12.15-3"></script>
+<script defer src="effects-atlas.js?v=12.15-3"></script>
+<script defer src="effects.js?v=12.15-3"></script>
+<script defer src="paint.js?v=12.15-3"></script>
+<script defer src="game.js?v=12.15-3"></script>
 </head>
 <body>
 <canvas id="field" aria-label="洞府战场，方向键或拖动移动"></canvas>
@@ -83,9 +84,11 @@
         <p id="keysHint">拖动屏幕任意处移动，法术自动施放。</p>
         <ul>
           <li>傀儡四面来袭，避开红色预警。只管走位，不必守在阵眼旁。</li>
-          <li>吸收灵气，每升一级三选一。击破铁甲傀儡可得储物袋，走过去拾取。</li>
+          <li>吸收灵气，每升一级三选一。击破带金色血条的精英可得储物袋，走过去拾取。</li>
           <li>武器练满五级，学会相配的功法，再开储物袋就能进化成超武。</li>
-          <li>靠近阵旗自动激活，六十息后恢复。五行齐亮，可逆转飞弹。阵眼越用越强，损坏后剩下的仍能单独使用。</li>
+          <li>靠近阵旗自动激活，印记消散前再接一旗。沿青线接邻旗，提速并挡一次伤害。循金线隔位连阵，重击强敌。连线能反弹飞弹，五旗齐亮则全阵逆转。</li>
+          <li>灯笼之间的石阶可以上下高台。高处能挡低处的普通弩箭，飞鸢能越过崖壁。</li>
+          <li>冲击环从两道青光之间躲开。看到机核露出青光，趁机反击。</li>
         </ul><h3>五行阵眼</h3><ol id="eyesHelp" class="codex"></ol>
         <button id="introBtn" class="ghost" type="button">从序章开始</button>
       </div>
@@ -106,6 +109,10 @@
     <div class="box">
       <h2>悟得新法</h2>
       <div id="cards"></div>
+      <div id="evoSpeech" class="dlg" hidden aria-live="polite">
+        <canvas id="evoPortrait" width="48" height="40"></canvas>
+        <div class="dlg-text"><b>韩立</b><p></p><small></small></div>
+      </div>
     </div>
   </section>
 

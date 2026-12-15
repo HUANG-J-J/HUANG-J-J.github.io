@@ -127,7 +127,11 @@ function hud(){
   set('#realm','筑基初期 · '+g.level+' 级');set('#clock',clock(g.t));set('#kills','斩 '+g.kills);
   set('#streak',g.streak>=20&&g.streakUntil>=g.t?'连斩 ×'+g.streak:'');
   const b=g.boss;show('#bossbar',!!b);show('#map',g.down<5);
-  if(b){$('#bossfill').style.width=pct(b.hp/b.max);set('#bossNum',b.hp.toLocaleString()+' / '+b.max.toLocaleString())}
+  if(b){
+    const open=b.openUntil>g.t;
+    $('#bossfill').style.background=open?'#36c6ad':b.enraged?'#f04d2b':'#c8323c';
+    $('#bossname').style.color=open?'#93ffe4':b.enraged?'#ff9962':'';
+    $('#bossfill').style.width=pct(b.hp/b.max);set('#bossNum',b.hp.toLocaleString()+' / '+b.max.toLocaleString())}
   if(g.t>=sayEnd)show('#say',false);
   if(g.t>6&&g.t<7&&!g.eyes.some(e=>e.used)&&!save.runs)think('flags','阵旗还有灵光，过去看看。');
 }
@@ -141,6 +145,31 @@ function evoTalk(id){
   const k=id<8?id:g.slots.find(i=>art[i].pair===id&&QZ.canEvolve(g,i));
   if(k!=null&&QZ.canEvolve(g,k))think('evo','万事俱备，就差一个储物袋了。');
 }
+// 选法建议随本次候选计算，不与战斗中的自语共用冷却或去重。
+function advise(){
+  const hints=[];
+  g.choices.forEach((id,i)=>{
+    if(id===QZ.healId)return;
+    const weapon=id<8;
+    if(!weapon&&g.ranks[id])return;
+    const matches=weapon?(g.ranks[art[id].pair]?[id]:[]):g.slots.filter(w=>art[w].pair===id&&!g.evolved[w]);
+    if(!matches.length)return;
+    matches.sort((a,b)=>g.ranks[b]-g.ranks[a]);
+    const w=matches[0],rank=g.ranks[w]+(weapon?1:0),ready=rank===5;
+    const note=document.createElement('span');note.className='evo-hint';
+    note.textContent=ready?'开袋可进化':'配 '+(weapon?art[art[w].pair].name:art[w].name);
+    const card=cards.children[i];card.classList.add(ready?'ready':'pair');card.append(note);
+    hints.push({weapon,w,rank,ready,matches,score:(ready?20:0)+(!weapon?7:0)+rank});
+  });
+  show('#evoSpeech',hints.length>0);
+  if(!hints.length)return;
+  const {weapon,w,ready,matches}=hints.sort((a,b)=>b.score-a.score)[0],a=art[w],p=art[a.pair].name;
+  const line=weapon?'有了'+p+'，正好再练练'+a.name+'。':
+    matches.length>1?p+'能配上我的'+matches.map(k=>art[k].name).join('、')+'。':
+    p+'……正合我的'+a.name+'。';
+  set('#evoSpeech p',line);
+  set('#evoSpeech small',(ready?'再开个储物袋，就能练成':'等'+a.name+'练满，再开储物袋便能练成')+'「'+a.evo+'」。');
+}
 function choosePanel(){
   openPanel('choose');cards.textContent='';
   g.choices.forEach((id,k)=>{
@@ -153,12 +182,7 @@ function choosePanel(){
     else if(id!==QZ.healId)b.append(pipsEl(lv,a.max));
     b.append(ds);b.title=id===QZ.healId?'':evoHint(id);b.addEventListener('click',()=>select(k));cards.append(b);
   });
-  for(const id of g.choices){
-    if(id>=8&&id<QZ.healId&&!g.ranks[id]){
-      const k=g.slots.find(i=>art[i].pair===id&&!g.evolved[i]);
-      if(k!=null){think('pair',art[id].name+'……正合我的'+art[k].name+'。');break}
-    }
-  }
+  advise();
 }
 function select(k){
   if(overlay!=='choose'||performance.now()-choiceAt<225)return;
@@ -197,7 +221,7 @@ function stats(target,entries,grid=false){
 function pause(){
   if(screen!=='play'||overlay||g.mode!=='play')return;
   openPanel('pause');
-  stats('#pauseStats',[['气血',Math.ceil(g.p.hp)+' / '+g.p.max],['坚守',clock(g.t)],['击破',g.kills],['境界','筑基初期'],['合阵',g.combos+' 次'],['阵眼',5-g.down+' / 5']],true);
+  stats('#pauseStats',[['气血',Math.ceil(g.p.hp)+' / '+g.p.max],['坚守',clock(g.t)],['击破',g.kills],['境界','筑基初期'],['连阵',g.chainCount+' 次'],['精英',g.eliteKills+' 具']],true);
   for(let i=0;i<2;i++){
     const ids=i?g.passives:g.slots,id=i?'#techP':'#techW',ul=$(id);ul.textContent='';
     set(id+'H',(i?'功法':'武器')+'　'+ids.length+'/5');
@@ -229,7 +253,7 @@ function guides(){
     li.append(eye?View.icon('eye_'+a.id+'_ready',36):iconEl(a.id,36),text);
     $(eye?'#eyesHelp':a.evo?'#codexW':'#codexP').append(li);
   }
-  View.portrait($('#sayPortrait'),'portrait_han');View.title();
+  View.portrait($('#sayPortrait'),'portrait_han');View.portrait($('#evoPortrait'),'portrait_han');View.title();
 }
 function settle(win){
   if(!g||g.settled)return;
@@ -239,7 +263,7 @@ function settle(win){
   persist();
   set('#overTitle',win?'守住洞府':'道消身殒');
   set('#overNote',win?'从叶师兄的储物袋中得到了《大衍诀》。':g.boss?'狮形巨傀势不可挡。':'傀儡已逼入洞府。');
-  const rows=[['坚守',clock(g.t)],['击破',g.kills+' 具傀儡'],['境界','筑基初期 · '+g.level+' 级'],['五行合阵',g.combos+' 次'],['超武',g.slots.filter(i=>g.evolved[i]).map(i=>art[i].evo).join('、')||'无']];
+  const rows=[['坚守',clock(g.t)],['击破',g.kills+' 具傀儡'],['境界','筑基初期 · '+g.level+' 级'],['击破精英',g.eliteKills+' 具'],['五行合阵',g.combos+' 次'],['超武',g.slots.filter(i=>g.evolved[i]).map(i=>art[i].evo).join('、')||'无']];
   if(g.boss)rows.push(['对敌伤害',g.bossDamage.toLocaleString()+' · '+pct(g.bossDamage/g.boss.max)]);
   stats('#stats',rows);openPanel('result');
 }
@@ -261,10 +285,15 @@ function events(){
       case 'pulse':Sound.giant();break;
       case 'eye':Sound.ring();break;
       case 'elite':Sound.gateBuzz();break;
+      case 'flow':Sound.heart();think('flow','阵旗相生，脚下都轻了。');break;
+      case 'sever':Sound.seed();think('sever','隔位相克，正好破它重甲！');break;
+      case 'ward':Sound.shield();break;
+      case 'vent':Sound.deflect();think('vent','机核露出来了！');break;
+      case 'impact':Sound.brickHit();break;
       case 'break':hitstop=.034;Sound.slam();break;
       case 'danger':Sound.telegraph();break;
       case 'crack':hitstop=.08;Sound.rumble();if(g.down===1)think('gap','糟了，那边的阵旗断了！');break;
-      case 'bomb':Sound.seed();break;
+      case 'bomb':g.shockUntil=g.t+.16;Sound.seed();break;
       case 'fury':Sound.molt();break;
       case 'boss':Sound.roar();if(save.sound)Sound.startMusic('boss');break;
     }

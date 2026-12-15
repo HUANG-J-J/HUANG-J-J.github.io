@@ -1,6 +1,7 @@
 /* 千竹来袭 | 固定步长的战斗规则。无 DOM，可用同一套逻辑做整局模拟。 */
 'use strict';
 const QZ = (() => {
+  const valley=typeof module!=='undefined'?require('./terrain.js'):Valley;
   const shared=typeof module!=='undefined'?require('./inherited.js'):Inherited;
   const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hypot = Math.hypot;
   const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 600, bossAt = 540;
@@ -24,7 +25,7 @@ const QZ = (() => {
     shared.definition(5),
     shared.definition(6),
     shared.definition(7),
-    ['青元剑诀','ring','受到的伤害降低 6%','受到的伤害再降 6%'],
+    ['青元剑诀','ring','减伤 6%，受击时剑气震敌','减伤再增 6%，震敌更强'],
     ['控物术','icon_sense','法器冷却缩短 6%','法器冷却再减 6%'],
     ['天眼术','mirror','会心几率增加 8%','会心几率再加 8%'],
     ['罗烟步','boots','移动速度提高 8%','移动速度再增 8%'],
@@ -43,7 +44,9 @@ const QZ = (() => {
   const kinds = {
     beast: [14,35,10,7,1], swift:[10,53,8,6,1], archer:[28,29,10,9,2],
     bomb:[17,43,9,15,2], guard:[92,26,14,14,3], elite:[390,32,18,18,10],
-    boss:[258000,42,29,23,0]
+    mantis:[34,41,11,12,2], kite:[18,36,10,8,2], drill:[44,32,12,14,3],
+    crab:[345,29,22,18,10], weaver:[290,31,18,16,10], sentinel:[420,34,20,20,10],
+    boss:[258000,75,29,26,0]
   };
   // 《血色禁地》同一张经验表。守阵没有纵向探索，改由敌群批次提供高阶灵气。
   const XPT=[12,18,24,30,36,44,54,64,75,95,120,150,230,240,250,260,270,280];
@@ -55,7 +58,7 @@ const QZ = (() => {
       kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(8).fill(false),
       slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false})),
       enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
-      spawnIn:.3,eliteAt:50,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
+      spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
       boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0};
     g.ranks[0]=1;
     g.inherited=shared.create(g,hit,event);
@@ -93,7 +96,7 @@ const QZ = (() => {
     const a=Math.atan2(e.y,e.x);
     e.x=cos(a)*(edge+.01);e.y=sin(a)*(edge+.01);
   }
-  // 地形可穿行，唯一的阻挡是五段同心圆弧。用线段与圆的首交点精确测视线。
+  // 山谷流场处理地形，接近阵幕时优先绕过五段圆弧。用线段与圆的首交点精确测视线。
   function route(g,e,p,aim){
     if(e.entered||e.boss||g.down===5)return aim;
     const edge=shieldRadius+e.r+7, dist=hypot(e.x,e.y);
@@ -128,7 +131,7 @@ const QZ = (() => {
   function spawn(g,kind,a,r=265+g.rnd()*86){
     let q=point(g.p,a,r);
     if(hypot(q.x,q.y)>field+45) q=point(g.p,Math.atan2(-g.p.y,-g.p.x)+(g.rnd()-.5)*2.65,r);
-    const [base,v,size,power,xp]=kinds[kind],boss=kind==='boss',elite=kind==='elite';
+    const [base,v,size,power,xp]=kinds[kind],boss=kind==='boss',elite=['elite','crab','weaver','sentinel'].includes(kind);
     if(!boss&&hypot(q.x,q.y)<shieldRadius+54){
       // 从阵外调入。避免把出生点简单推到正在守边的玩家脚边。
       const a0=Math.atan2(q.y,q.x);
@@ -138,7 +141,7 @@ const QZ = (() => {
         q=point({x:0,y:0},Math.atan2(g.p.y,g.p.x)+side*(.58+g.rnd()*.28),shieldRadius+58);
       }
     }
-    center(q,field-size);
+    valley.settle(center(q,field-size));
     const scale=g.t/540;
     const hp=boss?base:Math.round(base*((elite?1.1:.8)+scale*2.6+scale*scale*(elite?7.5:9.2)+Math.max(0,scale-.43)*3.4));
     let e={...q,kind,id:g.enemyId++,v:v*(boss?1:1.08+.22*g.rnd()+scale*.58),r:size,
@@ -152,21 +155,27 @@ const QZ = (() => {
     // 每次破阵后让缺口先释放积压的傀儡，稍后再补充成队敌人。
     const breathing=g.down>0&&g.down<5&&t-breaks[g.down-1]<9;
     if(t>=bossAt&&!g.boss){
-      g.boss=spawn(g,'boss',-PI/2,142);g.boss.attackAt=t+1.65;
+      g.boss=spawn(g,'boss',-PI/2,142);g.boss.attackAt=t+.85;g.boss.openUntil=0;
+      g.hazards=[];g.aura=null;g.links=[];g.ward=0;
       event(g,'boss');
     }
     g.spawnIn-=dt;
     if(g.spawnIn<=0){
       const phase=t%50, pulse=phase<38?.55+.45*phase/38:phase<42?1.35:.3;
       const cap=Math.min(116,Math.ceil((13+t*.39)*pulse));
-      g.spawnIn=1/((t<25?1.32:2.5+u*5.7)*(g.boss?.52:1));
+      g.spawnIn=1/((t<25?1.32:2.5+u*5.7)*(g.boss?.32:1));
       if(!breathing&&g.enemies.length<cap){
         let x=roll();
-        spawn(g,t>112&&x<.11?'archer':t>125&&x<.23?'bomb':t>175&&x<.37?'guard':t>40&&x<.55?'swift':'beast',roll()*TAU);
+        const kind=t>210&&x<.065?'drill':t>132&&x<.14?'kite':t>72&&x<.24?'mantis':
+          t>112&&x<.31?'archer':t>125&&x<.39?'bomb':t>175&&x<.49?'guard':t>40&&x<.63?'swift':'beast';
+        spawn(g,kind,roll()*TAU);
       }
     }
     if(!g.boss&&t>=g.eliteAt){
-      g.eliteAt+=45+roll()*15; spawn(g,'elite',roll()*TAU,195);
+      g.eliteAt+=32+roll()*5-9*u;
+      const lineup=['elite','crab','weaver','sentinel'],a=roll()*TAU;
+      spawn(g,lineup[g.eliteN++%4],a,192);
+      if(t>=290&&g.eliteN%3===0)spawn(g,lineup[(g.eliteN+1)%4],a+PI*.89,221);
       event(g,'elite');
     }
     if(t>=g.packAt&&!g.boss&&!breathing){
@@ -174,7 +183,7 @@ const QZ = (() => {
       const a=roll()*TAU,n=Math.min(130-g.enemies.length,17+Math.floor(23*u));
       const line=g.packN++%3,pack={broken:false};
       for(let i=0;i<n;i++){
-        const kind=t>175&&i%8===3?'guard':t>112&&i%9===2?'archer':t>125&&i%10===5?'bomb':
+        const kind=t>210&&i%13===7?'drill':t>132&&i%12===9?'kite':t>72&&i%9===4?'mantis':t>175&&i%8===3?'guard':t>112&&i%9===2?'archer':t>125&&i%10===5?'bomb':
           (i%5===0&&t<112?'guard':roll()<(line===1?.64:.27)?'swift':'beast');
         const az=a+(line===0?(i+roll()*.82)/n*TAU:(i%6-2.5+roll()*.78)*.146);
         const r=192+roll()*78+(line?Math.floor(i/6)*25:0);
@@ -252,9 +261,13 @@ const QZ = (() => {
 
   function hit(g,e,n,knock=0,from=g.p){
     if(!e||e.hp<=0)return;
+    if(e.state==='leap'&&e.lift>16||e.state==='dig')return;
     const crit=g.rnd()<.06+g.ranks[10]*.08;
-    const dmg=Math.min(e.hp,Math.round(n*(crit?2:1)*(e.boss?(d2(e,g.p)<103*103?1.55:.78):1)));
-    e.hp-=dmg;e.flash=.075;
+    const exposed=e.boss&&e.openUntil>g.t;
+    const factor=e.boss?(exposed?2.15:d2(e,g.p)<103*103?1.12:.68):1;
+    const dmg=Math.min(e.hp,Math.round(n*(crit?2:1)*factor));
+    e.hp-=dmg;
+    if(!e.boss||!(e.flashAfter>g.t)){e.flash=e.boss?.045:.075;e.flashAfter=g.t+.24}
     if(e.boss)g.bossDamage+=dmg;
     if(knock&&!e.boss){
       let k=knock*(e.elite?.2:1)/(hypot(e.x-from.x,e.y-from.y)||1);
@@ -276,10 +289,10 @@ const QZ = (() => {
     }
     if(e.hp<=0&&!e.boss){
       g.kills++;event(g,'kill');g.streak=g.t<g.streakUntil?g.streak+1:1;g.streakUntil=g.t+2.75;
-      g.drops.push(center({x:e.x,y:e.y,t:g.t,xp:e.xp},field-6));
-      if(e.elite||g.rnd()<1/220)g.drops.push(center({x:e.x+8,y:e.y+5,t:g.t,bag:e.elite,pill:!e.elite},field-6));
+      g.drops.push(valley.settle(center({x:e.x,y:e.y,t:g.t,xp:e.xp},field-6)));
+      if(e.elite||g.rnd()<1/220)g.drops.push(valley.settle(center({x:e.x+8,y:e.y+5,t:g.t,bag:e.elite,pill:!e.elite},field-6)));
       fx(g,'burst',e,.34,{r:e.r,color:e.elite?'#ffe083':'#f3ab69'});
-      if(e.elite)event(g,'break');
+      if(e.elite){g.eliteKills++;event(g,'break')}
     }
   }
   function aoe(g,o,r,damage,knock=0,bossMultiplier=1){
@@ -287,13 +300,14 @@ const QZ = (() => {
   }
   function hurt(g,n,source){
     const p=g.p;if(p.hurt>0||p.hp<=0)return;
+    if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
     let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.8:1);
     p.hp-=Math.ceil(damage);p.hurt=.5;
     if(p.hp<=0&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
     if(g.ranks[8]){
       aoe(g,p,51,10+6*g.ranks[8],8);
-      fx(g,'ring',p,.31,{r:51,color:'#94f5db'});
+      fx(g,'recoil',p,.24,{r:51});
     }
     if(p.hp<=0){p.hp=0;g.mode='dead';g.death=source;event(g,'dead')}
   }
@@ -386,6 +400,7 @@ const QZ = (() => {
   function projectiles(g){
     for(let i=g.shots.length-1;i>=0;i--){
       const s=g.shots[i];
+      if(s.enemy&&s.high==null)s.high=valley.level(s);
       s.life-=dt;
       if(s.life<=0){g.shots.splice(i,1);continue}
       if(!g.silent){
@@ -394,7 +409,10 @@ const QZ = (() => {
       }
       s.x+=cos(s.a)*s.v*dt;s.y+=sin(s.a)*s.v*dt;
       if(s.enemy){
-        if(g.ritual>0){s.enemy=false;s.a+=PI;s.damage=50;continue}
+        if(g.ritual>0||g.links.some(l=>segment(s,l.from,l.to)<12**2)){s.enemy=false;s.a+=PI;s.damage=50;continue}
+        if(!s.high&&!s.sky&&(valley.level(s)||valley.face[valley.cell(s.x,s.y)])){
+          s.life=0;fx(g,'burst',s,.16,{r:5});continue;
+        }
         if(g.barrier&&d2(s,g.barrier)<g.barrier.r**2){
           s.life=0;fx(g,'burst',s,.2,{r:5,color:'#ffce74'});continue;
         }
@@ -409,10 +427,173 @@ const QZ = (() => {
     }
   }
 
+  // 连旗后，走相邻阵眼借势护身，越过一个阵眼则向强敌引爆。保留五旗全亮的合阵。
+  function join(g,e,power){
+    const t=g.t,p=g.p,start=g.lastEye,idx=g.eyes.indexOf(e);
+    if(start&&start!==e&&!start.broken&&t<g.linkUntil){
+      const delta=Math.abs(idx-g.eyes.indexOf(start)),birth=delta===1||delta===4;
+      g.links.push({from:start,to:e,until:t+7,next:t,birth});
+      g.chainCount++;g.aura={id:e.id,until:t+8,next:t,birth};
+      if(birth){
+        g.haste=t+7;g.ward=1;g.wardUntil=t+8;event(g,'flow');
+      }else{
+        event(g,'sever');
+        const mark=nearest(g,p,435,true);
+        const q=mark||p;
+        fx(g,'sundering',q,.62,{r:92});
+        aoe(g,q,92,42+power*72,16);
+        if(mark&&mark.hp>0){hit(g,mark,90+g.level*15);mark.stop=t+1.4}
+      }
+    }
+    if(!g.aura||g.aura.until<=t)g.aura={id:e.id,until:t+4,next:t+.8,birth:false};
+    g.lastEye=e;g.linkUntil=t+13;
+  }
+  function currents(g){
+    const t=g.t,p=g.p;
+    if(t>=g.wardUntil)g.ward=0;
+    if(g.lastEye&&(t>=g.linkUntil||g.lastEye.broken))g.lastEye=null;
+    for(let i=g.links.length-1;i>=0;i--){
+      const l=g.links[i];
+      if(t>=l.until||l.from.broken||l.to.broken){g.links.splice(i,1);continue}
+      if(l.next<=t){
+        l.next=t+.47;
+        for(const e of g.enemies)if(e.hp>0&&segment(e,l.from,l.to)<(e.r+13)**2){
+          hit(g,e,(l.birth?10:17)+g.level*1.3);
+          if(l.birth)e.slow=t+.62;
+        }
+      }
+    }
+    const aura=g.aura;
+    if(!aura)return;
+    if(t>=aura.until){g.aura=null;return}
+    if(t<aura.next)return;
+    aura.next=t+1.35;
+    const target=nearest(g,p,246,true);
+    if(!target)return;
+    const a=angle(p,target);
+    if(aura.id==='metal'){
+      for(let k=-1;k<=1;k++)shoot(g,'gold',p,a+.19*k,225,17+g.level*1.5,1.2,5,{left:4});
+    }else if(aura.id==='fire'){
+      zone(g,'fire',target,34,1.65,7+.7*g.level);fx(g,'pillar',target,.46,{r:40});
+    }else if(aura.id==='earth'){
+      fx(g,'element',p,.47,{key:'earth',r:50});aoe(g,p,72,10+g.level,24);
+    }else{
+      fx(g,'bind',target,.69,{key:aura.id,r:40});
+      aoe(g,target,58,12+g.level);
+      for(const e of g.enemies)if(d2(target,e)<58**2&&!e.boss){
+        if(aura.id==='wood')e.stop=t+.69;else e.slow=t+1.3;
+      }
+    }
+  }
+  // 地刺先标出独立落点。连续爆发和首领后续动作可以交叠。
+  function mark(g,q,r,delay,damage,from){
+    g.hazards.push({kind:'spike',x:q.x,y:q.y,r,at:g.t+delay,delay,damage,from});
+  }
+  function fissures(g,e,n,r,delay){
+    const a=angle(e,g.p)+PI/2,base={x:e.tx,y:e.ty};
+    for(let i=0;i<n;i++){
+      const j=i%2?-(i+1)/2:i/2;
+      mark(g,point(base,a,j*2*r),r,delay+Math.abs(j)*.16,e.boss?27:e.power,e.kind);
+    }
+  }
+  function wave(g,e,gap){
+    // 留一段完整缺口。金色缺口标记与碰撞使用同一个夹角。
+    g.hazards.push({kind:'wave',x:e.x,y:e.y,at:g.t+.55,delay:.55,gap,half:.57,
+      max:264,speed:e.enraged?158:134,damage:26,from:e.kind,r:16});
+    event(g,'danger');
+  }
+  function hazards(g){
+    for(let i=g.hazards.length-1;i>=0;i--){
+      const h=g.hazards[i],age=g.t-h.at;
+      if(age<0)continue;
+      if(h.kind==='wave'){
+        h.r=16+h.speed*age;
+        if(h.r>h.max){g.hazards.splice(i,1);continue}
+        if(!h.hit&&Math.abs(Math.sqrt(d2(h,g.p))-h.r)<10&&cos(angle(h,g.p)-h.gap)<cos(h.half)){
+          h.hit=true;hurt(g,h.damage,h.from);
+        }
+      }else{
+        if(d2(h,g.p)<h.r*h.r)hurt(g,h.damage,h.from);
+        fx(g,'fault',h,.45,{r:h.r});event(g,'impact');g.hazards.splice(i,1);
+      }
+    }
+  }
+  function exhaust(g,e,seconds){
+    e.state='rest';e.next=g.t+seconds;e.attackAt=e.next+.34;
+    e.openUntil=e.next;event(g,'vent');
+    fx(g,'spark',e,.32,{r:29,a:g.t});
+  }
+  function leap(g,e){
+    const a=angle(e,g.p),q=valley.settle(center(point(g.p,a,8),field-e.r));
+    e.state='leap';e.from={x:e.x,y:e.y};e.tx=q.x;e.ty=q.y;
+    e.dir=a;e.next=g.t+.91;e.orig=.91;e.size=58;e.lift=0;event(g,'danger');
+  }
+  function lion(g,e,d){
+    const t=g.t;
+    if(t>=570&&!e.enraged){
+      e.enraged=true;e.pattern=0;event(g,'fury');fx(g,'quake',e,.56,{r:70});
+    }
+    if(t>=598.35){pre(g,e,'beam',3,15);return}
+    // 远离也会被追跳。起手锁定方向，落地或连续招式结束才露出机核。
+    const deck=e.enraged?['rush','quake','leap','sweep','aim','clap']:['beam','rush','clap','leap','aim','quake','sweep'];
+    let what=deck[e.pattern++%deck.length];
+    if(d>230||(!valley.clear(e.x,e.y,g.p.x,g.p.y)&&d>68))what='leap';
+    if(what==='leap'){leap(g,e);return}
+    if(what==='clap'&&d>113)what='rush';
+    e.repeatRush=e.enraged&&what==='rush';e.aftershock=e.enraged&&what==='quake';
+    if(e.enraged&&(what==='beam'||what==='rush'||what==='aim'))mark(g,g.p,38,.94,22,'boss');
+    const delay={clap:.8,rush:.69,quake:.93,sweep:1.12,aim:.77,beam:.83}[what];
+    const size={clap:116,rush:35,quake:55,sweep:13,aim:4,beam:15}[what];
+    pre(g,e,what,delay,size);
+    if(what==='sweep'){e.arc=e.enraged?2.35:1.88;e.start=e.dir-e.arc*.5}
+    if(what==='quake')fissures(g,e,5,25,1.13);
+  }
+  function special(g,e){
+    const p=g.p,t=g.t;
+    if(e.state==='leap'){
+      const k=clamp(1-(e.next-t)/e.orig,0,1);
+      e.lift=sin(k*PI)*96;e.x=e.from.x+(e.tx-e.from.x)*k;e.y=e.from.y+(e.ty-e.from.y)*k;
+      if(k>=1){
+        e.lift=0;
+        if(d2(p,e)<e.size**2)hurt(g,31,e.kind);
+        fx(g,'quake',e,.57,{r:e.size});event(g,'bomb');
+        wave(g,e,angle(e,p)+(e.enraged?.72:0));exhaust(g,e,1.17);
+      }
+      return true;
+    }
+    if(e.state==='sweep'){
+      const k=clamp(1-(e.next-t)/e.duration,0,1);
+      e.dir=e.start+e.arc*k;
+      const end=point(e.origin,e.dir,396);
+      if(segment(p,e.origin,end)<e.size**2)hurt(g,23,'boss');
+      if(k>=1)exhaust(g,e,1.12);
+      return true;
+    }
+    if(e.state==='dig'){
+      if(t>=e.next){
+        e.state='rest';e.next=t+.6;e.attackAt=t+4;
+        fx(g,'fault',e,.38,{r:29});
+        if(d2(e,p)<32*32)hurt(g,e.power,e.kind);
+      }else{
+        const a=angle(e,{x:e.tx,y:e.ty}),v=Math.min(120*dt,hypot(e.x-e.tx,e.y-e.ty));
+        e.x+=cos(a)*v;e.y+=sin(a)*v;
+      }
+      return true;
+    }
+    return false;
+  }
   const breaks=[365,409,457,503,539], order=[4,3,1,2,0];
   function arrays(g){
     const p=g.p,t=g.t;
+    currents(g);
     if(g.ritual>0){
+      if(g.tick%21===0){
+        const q=nearest(g,p,390,true);
+        if(q){
+          fx(g,'bind',q,.38,{key:g.eyes[Math.floor(g.tick/21)%5].id,r:31});
+          aoe(g,q,55,13+2*g.level,8);
+        }
+      }
       g.ritual=Math.max(0,g.ritual-dt);
       if(g.ritual===0){aoe(g,{x:0,y:0},field+128,22+g.potency*100,7);event(g,'pulse');fx(g,'union',p,.85,{r:175})}
     }
@@ -426,7 +607,7 @@ const QZ = (() => {
     for(const e of g.eyes){
       if(e.broken||e.ready>t||d2(e,p)>25*25)continue;
       const power=clamp(e.used*.34+(t/350)*.63,0,1);
-      e.ready=t+60;e.used++;e.lit=!g.down;
+      e.ready=t+43;e.used++;e.lit=!g.down;join(g,e,power);
       fx(g,'element',e,.85,{key:e.id,r:e.id==='wood'||e.id==='water'?132+power*76:110});
       event(g,'eye',e);
       switch(e.id){
@@ -464,39 +645,53 @@ const QZ = (() => {
     }
   }
   function fireAt(g,e,count,speed,spread){
-    for(let j=0;j<count;j++)shoot(g,'bolt',e.origin||e,e.dir+(j-(count-1)/2)*spread,speed,e.power,.1+440/speed,5,{enemy:true});
+    for(let j=0;j<count;j++)shoot(g,'bolt',e.origin||e,e.dir+(j-(count-1)/2)*spread,speed,e.power,.1+440/speed,5,
+      {enemy:true,sky:e.boss||e.kind==='kite',high:valley.level(e)});
   }
   function pre(g,e,what,seconds,r=0){
     e.state='wind';e.what=what;e.orig=seconds;e.next=g.t+seconds;e.dir=angle(e,g.p);
     e.tx=g.p.x;e.ty=g.p.y;e.size=r;
     if(Math.abs(g.p.x-e.x)>2)e.face=Math.sign(g.p.x-e.x);
-    const mouth=e.boss&&(what==='beam'||what==='aim');
+    const mouth=e.boss&&(what==='beam'||what==='aim'||what==='sweep');
     e.origin=mouth?{x:e.x+e.face*34,y:e.y-10}:null;
     e.dir=angle(e.origin||e,g.p);
     if(e.elite||e.boss)event(g,'danger');
   }
   function attack(g,e){
     const t=g.t,p=g.p,k=e.kind;
-    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?(e.enraged?1.85:2.55):e.elite?3.8:k==='archer'?4.35:2.7);
+    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?1.53:e.elite?3.1:k==='archer'?4.35:2.7);
     switch(e.what){
+      case 'clap':{
+        const reach=e.size,half=e.boss?1.23:1;
+        if(d2(p,e)<reach**2&&cos(angle(e,p)-e.dir)>cos(half))hurt(g,e.boss?34:e.power,k);
+        for(let i=-2;i<=2;i++)fx(g,'fault',point(e,e.dir+i*half*.42,reach*.72),.44,{r:reach*.32});
+        if(e.boss){wave(g,e,e.dir+PI);exhaust(g,e,1.15)}
+        event(g,'bomb');break;
+      }
+      case 'weave':
+        for(let j=0;j<6;j++){const a=TAU*j/6+e.dir;mark(g,point(e,a,61),23,.57,e.power,k)}
+        fireAt(g,e,5,91,.38);break;
+      case 'spikes':fissures(g,e,5,23,.49);break;
+      case 'sweep':e.state='sweep';e.duration=e.enraged?1.3:1.46;e.next=t+e.duration;e.dir=e.start;event(g,'bomb');break;
       case 'rush':
-        e.state='rush';e.next=t+(e.boss?.62:.48);fx(g,'dash',e,.45,{a:e.dir,r:e.r});break;
+        e.state='rush';e.next=t+(e.boss?.59:k==='mantis'?.31:.48);fx(g,'dash',e,.45,{a:e.dir,r:e.r});break;
       case 'blast':
         if(d2(e,p)<e.size**2)hurt(g,e.power,k);
         fx(g,'quake',e,.44,{r:e.size});
         if(k==='bomb'){e.hp=0;event(g,'bomb')}break;
-      case 'aim':fireAt(g,e,e.boss?9:1,e.boss?113:98,.235);break;
+      case 'aim':fireAt(g,e,e.boss?9:k==='kite'?3:1,e.boss?147:102,.235);
+        if(e.boss){wave(g,e,e.dir);exhaust(g,e,.81)}break;
       case 'quake':{
         const q={x:e.tx,y:e.ty};
         if(d2(p,q)<e.size**2)hurt(g,29,k);
         fx(g,'quake',q,.5,{r:e.size});event(g,'bomb');
-        if(e.aftershock){e.aftershock=false;pre(g,e,'quake',.58,42)}
+        if(e.aftershock){e.aftershock=false;pre(g,e,'quake',.58,42)}else if(e.boss)exhaust(g,e,1.04);
         break;
       }
       case 'beam':{
         const src=e.origin||e,end=point(src,e.dir,410);
         if(segment(p,src,end)<15*15)hurt(g,28,k);
-        fx(g,'beam',src,.4,{to:end});event(g,'bomb');break;
+        if(e.boss)exhaust(g,e,.87);fx(g,'beam',src,.4,{to:end});event(g,'bomb');break;
       }
     }
   }
@@ -505,13 +700,15 @@ const QZ = (() => {
     e.flash-=dt;e.age+=dt;
     if(e.stop>t){if(e.state==='wind')e.next+=dt;return}
     const k=e.kind,dx=p.x-e.x,dy=p.y-e.y,d=hypot(dx,dy);
+    if(special(g,e))return;
     if(e.state==='wind'){
       if(t>=e.next)attack(g,e);
       return;
     }
     if(e.state==='rush'&&t>=e.next){
       if(e.repeatRush){e.repeatRush=false;pre(g,e,'rush',.53,35);return}
-      e.state='rest';e.next=t+.53;e.attackAt=Math.max(e.attackAt,t+1.07);
+      if(e.boss)exhaust(g,e,1.05);
+      else{e.state='rest';e.next=t+.53;e.attackAt=Math.max(e.attackAt,t+1.07)}
     }
     if(e.state==='rest'){
       if(t<e.next)return;
@@ -519,30 +716,39 @@ const QZ = (() => {
     }
     let a=Math.atan2(dy,dx),v=e.v;
     if(e.state==='rush'){
-      a=e.dir;v=e.boss?307:207;
+      a=e.dir;v=e.boss?(e.enraged?423:378):k==='mantis'?305:207;
       if(g.tick%5===0)fx(g,'dash',e,.25,{a:e.dir+PI,r:e.r*.54});
     }
     else{
-      if(e.boss&&t>598.55){pre(g,e,'beam',3,17);return}
-      if(e.boss&&t>=e.attackAt){
-        if(t>=570&&!e.enraged){
-          e.enraged=true;e.pattern=0;event(g,'fury');fx(g,'quake',e,.56,{r:63});
+      if(e.boss&&t>=e.attackAt){lion(g,e,d);return}
+      if(t>=e.attackAt){
+        if(k==='elite'&&d<164){pre(g,e,'rush',.79,24);return}
+        if(k==='mantis'&&d<94){pre(g,e,'rush',.53,17);return}
+        if(k==='crab'&&d<92){pre(g,e,'clap',.83,99);return}
+        if(k==='weaver'&&d<177){pre(g,e,'weave',1,6);return}
+        if(k==='sentinel'&&d<192){pre(g,e,'spikes',.68,23);return}
+        if(k==='kite'&&d<166){pre(g,e,'aim',.77,4);return}
+        if(k==='drill'&&d<117){
+          e.state='dig';e.next=t+1.04;e.tx=p.x;e.ty=p.y;
+          fx(g,'dash',e,.25,{a,r:e.r});return;
         }
-        const deck=e.enraged?['rush','quake','beam','aim','quake']:['beam','aim','rush','quake','aim','beam','rush'];
-        const what=deck[e.pattern++%deck.length];
-        e.repeatRush=e.enraged&&what==='rush';e.aftershock=e.enraged&&what==='quake';
-        pre(g,e,what,e.enraged?(what==='quake'?1.02:.75):.89,what==='quake'?57:what==='rush'?35:15);return;
       }
-      if(e.elite&&t>=e.attackAt&&d<153){pre(g,e,'rush',.85,24);return}
       if(k==='archer'&&t>=e.attackAt&&d<(hypot(p.x,p.y)<radius?365:173)){pre(g,e,'aim',.7,4);return}
       if(k==='bomb'&&d<41){pre(g,e,'blast',.83,48);return}
       if(k==='guard'&&d<39&&t>=e.attackAt){pre(g,e,'blast',.72,46);return}
       if(k==='archer'){if(d<85)v*=-.48;else if(d<123)v=0}
-      if(e.boss&&d<78){a+=1.42;v*=.75}
+      if(k==='kite'){a+=(e.id%2?1:-1)*(d<126?1.66:.67);v*=.9}
+      if(k==='mantis'&&d>96&&d<165)a+=(e.id%2?1:-1)*.71;
+      if(k==='weaver'&&d<117){a+=1.6;v*=.77}
+      if(e.boss){if(d<65)a+=1.16;else v*=d>120?1.85:1.16}
       if(e.rushEnd>t&&!e.pack.broken)a=e.rush;
       else if(g.bait&&!e.elite&&!e.boss&&d2(e,g.bait)<105**2)a=angle(e,g.bait);
       if(!e.boss&&d>195)v*=1.33;
       if(!e.boss&&(!e.rushEnd||e.rushEnd<=t||e.pack.broken))a=route(g,e,p,a);
+      if(k!=='kite'&&!e.boss&&!(e.rushEnd>t&&!e.pack.broken)){
+        const edge=shieldRadius+e.r+7;
+        if(!(e.detour&&hypot(e.x,e.y)<edge+104&&g.down<5))a=valley.steer(g,e,a);
+      }
       if(e.slow>t)v*=.32;
     }
     e.vx=(e.vx||0)*.85+cos(a)*v*.15;
@@ -558,7 +764,7 @@ const QZ = (() => {
       e.x=q.x;e.y=q.y;
     }
     center(e,field-e.r);
-    if(d<e.r+6&&k!=='bomb')hurt(g,e.power,k);
+    if(d<e.r+6&&k!=='bomb'&&(e.boss||k==='kite'||valley.clear(e.x,e.y,p.x,p.y)))hurt(g,e.power,k);
   }
   function enemies(g){
     const list=g.enemies;
@@ -572,10 +778,10 @@ const QZ = (() => {
       }
       ai(g,e);
       if(g.mode!=='play')break;
-      if(g.tick%3||e.boss)continue;
+      if(g.tick%3||e.boss||e.state==='dig')continue;
       for(let j=0;j<i;j++){
         const b=list[j],dx=e.x-b.x,dy=e.y-b.y,r=(e.r+b.r)*.82;
-        if(Math.abs(dx)>r||Math.abs(dy)>r)continue;
+        if(b.state==='dig'||Math.abs(dx)>r||Math.abs(dy)>r)continue;
         let n=hypot(dx,dy);
         if(n>=r||n===0)continue;
         const push=(r-n)*.41/n;
@@ -583,7 +789,16 @@ const QZ = (() => {
         if(!b.boss){b.x-=dx*push;b.y-=dy*push}
       }
     }
-    for(const e of list){center(e,field-e.r);wall(g,e)}
+    for(const e of list){
+      center(e,field-e.r);
+      if(e.kind!=='kite'&&!e.boss&&e.px!=null&&valley.move(e,e.px,e.py)){
+        e.stuck=true;
+        if(e.pack)e.pack.broken=true;
+        if(e.state==='rush'){e.state='rest';e.next=g.t+.25}
+      }
+      if(e.boss&&e.state!=='leap')valley.settle(e);
+      wall(g,e);
+    }
   }
   function tick(g,x=0,y=0){
     if(g.mode!=='play')return;
@@ -604,17 +819,23 @@ const QZ = (() => {
       g.aim=Math.atan2(y,x);if(Math.abs(x)>.08)p.face=Math.sign(x);
       let speed=93.6*(1+.08*g.ranks[11]);
       p.move=1;p.phase+=dt*7.2;
+      const px=p.x,py=p.y;
+      speed*=g.t<g.haste?1.22:1;
       p.x+=x/Math.max(1,d)*speed*dt;p.y+=y/Math.max(1,d)*speed*dt;center(p);
+      valley.move(p,px,py);
     }else p.move=0;
-    waves(g);arrays(g);combat(g);zones(g);projectiles(g);
+    waves(g);
+    for(const e of g.enemies){e.px=e.x;e.py=e.y}
+    arrays(g);combat(g);zones(g);projectiles(g);
+    if(g.mode==='play')hazards(g);
     if(g.mode==='play')enemies(g);
     if(g.mode==='play')drops(g);
   }
   // 结局清场独立处理，不触发伤害、经验、装备与击杀奖励。
   function strike(g){
     if(g.mode!=='outro'||g.struck)return;
-    g.struck=true;g.inherited=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
+    g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,breaks,order};
+  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,breaks,order};
 })();
 if(typeof module!=='undefined')module.exports=QZ;
