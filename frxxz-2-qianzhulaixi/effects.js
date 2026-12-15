@@ -2,7 +2,8 @@
 // 使用独立的逐帧图集，世界坐标与碰撞对齐。渲染不读战斗随机数。
 function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
   const sheet=new Image(),frames=EFFECTS.frames,{sin,cos,PI,hypot,atan2}=Math;
-  const ready=()=>{sheet.src=EFFECTS.src;return sheet.decode()};
+  let cache;
+  const ready=async()=>{sheet.src=EFFECTS.src;await sheet.decode();cache=Ink.spells(sheet,frames)};
   const clamp=k=>Math.min(1,Math.max(0,k));
   function frame(key,x,y,width,k,angle=0,alpha=1,height,ax=.5,ay=.5){
     if(alpha<.025||width<1)return;
@@ -12,8 +13,9 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
     height=height||width*s.h/s.w;
     ctx.save();ctx.translate(Math.round(x),Math.round(y));
     if(angle)ctx.rotate(angle);
-    ctx.globalAlpha*=clamp(alpha);
-    ctx.drawImage(sheet,s.x+s.w*index,s.y,s.w,s.h,Math.round(-width*ax),Math.round(-height*ay),Math.round(width),Math.round(height));
+    ctx.globalAlpha*=Math.ceil(clamp(alpha)*5)/5;
+    const a=cache[key];
+    ctx.drawImage(a?a.film:sheet,a?a.w*index:s.x+s.w*index,a?0:s.y,a?a.w:s.w,a?a.h:s.h,Math.round(-width*ax),Math.round(-height*ay),Math.round(width),Math.round(height));
     ctx.restore();
   }
   function turned(key,x,y,angle,scale,i=0,alpha=1){
@@ -27,7 +29,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
       frame('spark',s.x,s.y,13,0,t*4,.95);
       return;
     }
-    const width=s.kind==='gold'?37:43;
+    const width=s.kind==='gold'?26:29;
     for(let i=0;i<(s.tail?.length||0);i+=2){
       const f=s.tail[i];
       frame('gold_blade',f.x,f.y,width*.87,.5,f.a,.08+i*.035,undefined,.89);
@@ -41,7 +43,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
       case 'mist':{
         const f=(t*.78+x*.01+20)%1;
         const k=1-Math.abs(1-2*(f<0?f+1:f));
-        frame('plume',x,y,r*(1.8+.56*clamp(age*3)),k,0,alpha*(z.bait?.58:.8),r*1.72,.5,.65);
+        frame('plume',x,y,r*(1.64+.40*clamp(age*3)),k,0,alpha*(z.bait?.58:.8),r*1.72,.5,.65);
         if(z.bait){
           frame('venom',x,y,r*1.74,(age*1.4)%1,0,.72*alpha,r*1.55,.5,.74);
           turned('han_idle',x,y-16,0,.75,t*2,alpha*.53);
@@ -58,17 +60,17 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
     switch(f.type){
       case 'cut':{
         const a=f.a+(k-.4)*.38,d=r*(.33+.20*k);
-        frame('jade_cut',x+d*cos(a),y+d*sin(a),r*.94,k,a,fade,1.68*r);
+        frame('jade_cut',x+d*cos(a),y+d*sin(a),r*.76,k,a,fade,1.36*r);
         break;
       }
       case 'domain':
-        frame('jade_domain',x,y,r*(1.58+.67*k),k,f.a*.1+k*.67,fade*.97);break;
+        frame('jade_domain',x,y,r*(1.51+.49*k),k,f.a*.1+k*.67,fade*.88);break;
       case 'claw':
-        if(f.last)frame('twin_dragons',x,y,r*5.1,k,0,fade);
+        if(f.last)frame('twin_dragons',x,y,r*4.16,k,0,fade);
         else{
           const d=(1-ramp(k,.6))*r*.93+7;
           for(const s of [-1,1])turned('jade_claw',x+s*d,y,s===1?PI:0,.91,0,fade);
-          frame('claw',x,y,r*2.8,k,0,fade);
+          frame('claw',x,y,r*2.25,k,0,fade);
         }
         break;
       case 'bind':frame(f.key,x,y-7,r*2.2,k,0,fade*.74);break;
@@ -107,10 +109,13 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
         break;
       }
       case 'hurt':frame('fx_slash',x,y-11,55,k,-.44,fade);break;
-      case 'spark':frame('spark',x,y-9,r*2,k,f.a,fade);break;
+      case 'spark':
+        if(f.crit)frame('spark',x,y-9,r*1.14,k,f.a,fade);
+        else turned('fx_hit',x,y-7,0,1,Math.min(3,k*4),fade);
+        break;
       case 'burst':
         turned('fx_dust',x,y,0,r*2.5/39,k*4,fade*.91);
-        if(r>=17)frame('spark',x,y,r*2.32,k,k*.47,fade);
+        if(r>=17)frame('spark',x,y,r*1.32,k,k*.47,fade);
         break;
 
     }
@@ -171,7 +176,9 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
   }
   function cone(x,y,r,start,end,alpha){
     ctx.save();ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r,start,end);ctx.closePath();
-    ctx.fillStyle='rgba(226,54,26,'+alpha+')';ctx.fill();ctx.lineWidth=1.7;ctx.strokeStyle='#ffd290';ctx.stroke();ctx.restore();
+    ctx.fillStyle='rgba(226,54,26,'+alpha+')';ctx.fill();ctx.restore();
+    ring(x,y,r,'#ffd290',1.6,start,end);
+    for(const a of [start,end])line(x,y,x+r*cos(a),y+r*sin(a),'#ffd290',1.6);
   }
   function warn(e,t){
     if(e.state==='leap'||e.state==='dig'){
@@ -244,7 +251,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
   const ground=new Set(['union','web','element','ring','bastion','lash','domain','pillar','dash']);
   function field(g){
     paths(g);
-    if(g.ritual>0)frame('union',g.p.x,g.p.y,171,(g.t*1.2)%1,g.t*.3,.45);
+    if(g.ritual>0)frame('union',g.p.x,g.p.y,118,(g.t*1.2)%1,g.t*.3,.45);
     for(const z of g.zones)zones(z,g.t);
     if(g.barrier){
       const b=g.barrier;frame('earth',b.x,b.y,2.44*b.r,.61,0,clamp((b.until-g.t)*2));
@@ -256,7 +263,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
     const placed=[];
     for(const f of g.fx){
       if(f.type!=='num'||Math.abs(f.x-g.p.x)>420||Math.abs(f.y-g.p.y)>520)continue;
-      const k=1-f.life/f.max,size=f.crit?13:10,half=String(f.text).length*size*.31+2;
+      const k=1-f.life/f.max,half=String(f.text).length*3+1;
       let x=f.x,y=f.y-f.rise-18*k;
       for(let n=0;n<10;n++){
         const offset=(n%3===0?0:n%3===1?-1:1)*Math.max(20,half*1.7);
@@ -264,8 +271,8 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
         if(!placed.some(a=>Math.abs(a.x-x)<a.half+half&&Math.abs(a.y-y)<12))break;
       }
       placed.push({x,y,half});
-      ctx.globalAlpha=clamp((1-k)*3.6);
-      label(f.text,x,y,f.color,size);
+      ctx.globalAlpha=k>.85?.67:1;
+      Ink.number(ctx,f.text,x,y,f.crit);
     }
     ctx.globalAlpha=1;
   }
