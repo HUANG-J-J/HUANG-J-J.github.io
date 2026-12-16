@@ -4,7 +4,8 @@ const QZ = (() => {
   const valley=typeof module!=='undefined'?require('./terrain.js'):Valley;
   const shared=typeof module!=='undefined'?require('./inherited.js'):Inherited;
   const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hypot = Math.hypot;
-  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 600, bossAt = 540;
+  // 2026-12-15 缩短：七分钟一局。5:45 首领出场、大阵崩溃，6:30 暴怒，7:00 雷万鹤出手。
+  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 420, bossAt = 345, enrageAt = 390;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi,v));
   const d2 = (a,b) => (a.x-b.x)**2+(a.y-b.y)**2;
   const angle = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
@@ -59,7 +60,8 @@ const QZ = (() => {
       slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false})),
       enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
       spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
-      boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0};
+      boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0,
+      siege:null,siegeAt:52,sieges:0,saved:0,brokeAt:-99};
     g.ranks[0]=1;
     g.inherited=shared.create(g,hit,event);
     for(let i=0;i<5;i++) spawn(g,'beast',i*TAU/5+.3,109+i*18);
@@ -145,17 +147,22 @@ const QZ = (() => {
     const scale=g.t/540;
     const hp=boss?base:Math.round(base*((elite?1.1:.8)+scale*2.6+scale*scale*(elite?7.5:9.2)+Math.max(0,scale-.43)*3.4));
     let e={...q,kind,id:g.enemyId++,v:v*(boss?1:1.08+.22*g.rnd()+scale*.58),r:size,
-      power:power*(.72+scale*.23),hp,max:hp,xp:Math.round(xp*(1+Math.min(1.86,Math.max(0,g.t-46)/110))),face:q.x>g.p.x?-1:1,flash:0,attackAt:g.t+.9+g.rnd()*1.7,
+      power:power*.72*(1+.67*Math.min(1,g.t/bossAt)),hp,max:hp,xp:Math.round(xp*(1+Math.min(1.86,Math.max(0,g.t-46)/110))),face:q.x>g.p.x?-1:1,flash:0,attackAt:g.t+.9+g.rnd()*1.7,
       stop:0,slow:0,state:'move',next:0,pattern:0,age:0,kx:0,ky:0,ax:0,ay:0,step:0,boss,elite};
     g.enemies.push(e);
     return e;
   }
   function waves(g){
-    const t=g.t,u=t/540,roll=g.rnd;
+    const t=g.t,u=Math.min(1,t/bossAt),roll=g.rnd;
     // 每次破阵后让缺口先释放积压的傀儡，稍后再补充成队敌人。
-    const breathing=g.down>0&&g.down<5&&t-breaks[g.down-1]<9;
+    const breathing=g.down>0&&g.down<5&&t-g.brokeAt<9;
     if(t>=bossAt&&!g.boss){
-      g.boss=spawn(g,'boss',-PI/2,142);g.boss.attackAt=t+.85;g.boss.openUntil=0;
+      // 首领出场：大阵崩溃，杂兵退散（不给经验），只留精英。首领单独压上来，别和满屏杂兵同时到。
+      for(let i=0;i<5;i++)if(!g.eyes[i].broken)breach(g,i,true);
+      g.siege=null;
+      for(const e of g.enemies)if(!e.elite){fx(g,'burst',e,.34,{r:e.r,color:'#c9b38a'});e.hp=0}
+      g.shots=g.shots.filter(s=>!s.enemy);
+      g.boss=spawn(g,'boss',-PI/2,142);g.boss.attackAt=t+2.2;g.boss.openUntil=0;
       g.hazards=[];g.aura=null;g.links=[];g.ward=0;
       event(g,'boss');
     }
@@ -301,9 +308,10 @@ const QZ = (() => {
   function hurt(g,n,source){
     const p=g.p;if(p.hurt>0||p.hp<=0)return;
     if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
-    let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.8:1);
-    p.hp-=Math.ceil(damage);p.hurt=.5;
-    if(p.hp<=0&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
+    if(source==='boss'&&g.boss&&!g.boss.enraged)n*=.75;
+    let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
+    const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=.5;
+    if(p.hp<=0&&before>p.max*.1&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
     if(g.ranks[8]){
       aoe(g,p,51,10+6*g.ranks[8],8);
@@ -530,10 +538,10 @@ const QZ = (() => {
   }
   function lion(g,e,d){
     const t=g.t;
-    if(t>=570&&!e.enraged){
+    if(t>=enrageAt&&!e.enraged){
       e.enraged=true;e.pattern=0;event(g,'fury');fx(g,'quake',e,.56,{r:70});
     }
-    if(t>=598.35){pre(g,e,'beam',3,15);return}
+    if(t>=end-1.65){pre(g,e,'beam',3,15);return}
     // 远离也会被追跳。起手锁定方向，落地或连续招式结束才露出机核。
     const deck=e.enraged?['rush','quake','leap','sweep','aim','clap']:['beam','rush','clap','leap','aim','quake','sweep'];
     let what=deck[e.pattern++%deck.length];
@@ -542,7 +550,7 @@ const QZ = (() => {
     if(what==='clap'&&d>113)what='rush';
     e.repeatRush=e.enraged&&what==='rush';e.aftershock=e.enraged&&what==='quake';
     if(e.enraged&&(what==='beam'||what==='rush'||what==='aim'))mark(g,g.p,38,.94,22,'boss');
-    const delay={clap:.8,rush:.69,quake:.93,sweep:1.12,aim:.77,beam:.83}[what];
+    const delay={clap:.8,rush:.69,quake:.93,sweep:1.12,aim:.77,beam:.83}[what]*(e.enraged?1:1.25);
     const size={clap:116,rush:35,quake:55,sweep:13,aim:4,beam:15}[what];
     pre(g,e,what,delay,size);
     if(what==='sweep'){e.arc=e.enraged?2.35:1.88;e.start=e.dir-e.arc*.5}
@@ -582,10 +590,58 @@ const QZ = (() => {
     }
     return false;
   }
-  const breaks=[365,409,457,503,539], order=[4,3,1,2,0];
+  // 阵眼告急：每隔一阵有一队傀儡专攻某个阵眼（离玩家远的优先）。赶过去打光它们就守住，
+  // 守住的阵眼变强并回馈灵气；拖太久阵眼气血归零就断，缺口从此放傀儡进来。
+  function breach(g,i,quiet=false){
+    const e=g.eyes[i];if(e.broken)return;
+    e.broken=true;g.down=g.eyes.filter(x=>x.broken).length;g.brokeAt=g.t;
+    g.eyes.forEach(x=>x.lit=false);
+    if(!quiet){fx(g,'burst',e,.65,{r:40,color:e.color});event(g,'crack',e)}
+  }
+  function siege(g){
+    const t=g.t,u=Math.min(1,t/bossAt);
+    const s=g.siege;
+    if(s){
+      const foes=g.enemies.filter(e=>e.siege===s&&e.hp>0);
+      let press=0;
+      for(const e of foes)if(e.atPost)press+=e.elite?3:1;
+      s.press=press;s.hp-=press*.6*dt;
+      // 散兵卡在地形里时不拖住整场告急：连续 5 秒没人砸阵旗就算守住。
+      s.quiet=press||t<s.at+8?0:(s.quiet||0)+dt;
+      if(s.hp<=0){
+        for(const e of foes){e.siege=null;e.atPost=false}
+        breach(g,g.eyes.indexOf(s.eye));g.siege=null;g.siegeAt=t+24-6*u;
+      }else if((!foes.length&&t>s.at+3)||s.quiet>5){
+        for(const e of foes){e.siege=null;e.atPost=false}
+        const e=s.eye;e.saved=(e.saved||0)+1;e.ready=Math.min(e.ready,t);g.saved++;g.siege=null;g.siegeAt=t+24-6*u;
+        for(let k=0;k<6;k++)g.drops.push(valley.settle(center({...point(e,k*TAU/6,18),t,xp:3+Math.round(4*u)},field-6)));
+        fx(g,'ring',e,.8,{color:e.color,r:70});event(g,'saved',e);
+      }
+      return;
+    }
+    if(t<g.siegeAt||t>=bossAt-8||g.boss)return;
+    const open=g.eyes.filter(e=>!e.broken);
+    if(!open.length)return;
+    open.sort((a,b)=>d2(b,g.p)-d2(a,g.p));
+    const eye=open[open.length>1&&g.rnd()<.35?1:0],a0=Math.atan2(eye.y,eye.x);
+    const n=8+Math.round(9*u);
+    g.siege={eye,hp:100,max:100,at:t,press:0};g.sieges++;
+    for(let i=0;i<n;i++){
+      const kind=i===0&&t>150?['elite','crab','weaver','sentinel'][g.sieges%4]:i%4===1&&t>100?'guard':g.rnd()<.4?'swift':'beast';
+      const e=spawn(g,kind,0,0),edge=point({x:0,y:0},a0,shieldRadius+e.r+9);
+      // 出生点要和阵幕外沿直线相通，免得被台地隔开。
+      let q;
+      for(let k=0;k<8;k++){
+        q=valley.settle(center(point({x:0,y:0},a0+(g.rnd()-.5)*.62,shieldRadius+70+g.rnd()*80),field-e.r));
+        if(valley.clear(q.x,q.y,edge.x,edge.y))break;
+      }
+      e.x=q.x;e.y=q.y;e.siege=g.siege;e.post=edge;
+    }
+    event(g,'siege',eye);
+  }
   function arrays(g){
     const p=g.p,t=g.t;
-    currents(g);
+    currents(g);siege(g);
     if(g.ritual>0){
       if(g.tick%21===0){
         const q=nearest(g,p,390,true);
@@ -598,15 +654,9 @@ const QZ = (() => {
       if(g.ritual===0){aoe(g,{x:0,y:0},field+128,22+g.potency*100,7);event(g,'pulse');fx(g,'union',p,.85,{r:175})}
     }
     if(g.barrier&&g.barrier.until<=t){aoe(g,g.barrier,89,38,6);g.barrier=null}
-    if(t>=breaks[g.down]){
-      let e=g.eyes[order[g.down++]];e.broken=true;
-      g.eyes.forEach(x=>x.lit=false);
-      fx(g,'burst',e,.65,{r:40,color:e.color});event(g,'crack',e);
-      // 破口由阵旗的裂纹和阵图直接呈现。
-    }
     for(const e of g.eyes){
       if(e.broken||e.ready>t||d2(e,p)>25*25)continue;
-      const power=clamp(e.used*.34+(t/350)*.63,0,1);
+      const power=clamp(e.used*.34+(t/350)*.63+(e.saved||0)*.2,0,1);
       e.ready=t+43;e.used++;e.lit=!g.down;join(g,e,power);
       fx(g,'element',e,.85,{key:e.id,r:e.id==='wood'||e.id==='water'?132+power*76:110});
       event(g,'eye',e);
@@ -659,7 +709,7 @@ const QZ = (() => {
   }
   function attack(g,e){
     const t=g.t,p=g.p,k=e.kind;
-    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?1.53:e.elite?3.1:k==='archer'?4.35:2.7);
+    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?(e.enraged?1.53:2.05):e.elite?3.1:k==='archer'?4.35:2.7);
     switch(e.what){
       case 'clap':{
         const reach=e.size,half=e.boss?1.23:1;
@@ -715,6 +765,8 @@ const QZ = (() => {
       e.state='move';
     }
     let a=Math.atan2(dy,dx),v=e.v;
+    if(e.siege&&e.siege!==g.siege){e.siege=null;e.atPost=false}
+    const raid=e.siege&&d>78?e.post:null;
     if(e.state==='rush'){
       a=e.dir;v=e.boss?(e.enraged?423:378):k==='mantis'?305:207;
       if(g.tick%5===0)fx(g,'dash',e,.25,{a:e.dir+PI,r:e.r*.54});
@@ -744,7 +796,13 @@ const QZ = (() => {
       if(e.rushEnd>t&&!e.pack.broken)a=e.rush;
       else if(g.bait&&!e.elite&&!e.boss&&d2(e,g.bait)<105**2)a=angle(e,g.bait);
       if(!e.boss&&d>195)v*=1.33;
-      if(!e.boss&&(!e.rushEnd||e.rushEnd<=t||e.pack.broken))a=route(g,e,p,a);
+      if(raid){
+        // 冲着阵眼去，被阵幕挡在外沿；离阵眼 90 以内就开始砸阵旗。
+        const eye=e.siege.eye,dd=hypot(eye.x-e.x,eye.y-e.y);
+        e.atPost=dd<90;a=Math.atan2(eye.y-e.y,eye.x-e.x);
+        if(e.atPost&&dd<shieldRadius-radius+e.r+16)v=0;
+      }else e.atPost=false;
+      if(!e.boss&&!raid&&(!e.rushEnd||e.rushEnd<=t||e.pack.broken))a=route(g,e,p,a);
       if(k!=='kite'&&!e.boss&&!(e.rushEnd>t&&!e.pack.broken)){
         const edge=shieldRadius+e.r+7;
         if(!(e.detour&&hypot(e.x,e.y)<edge+104&&g.down<5))a=valley.steer(g,e,a);
@@ -836,6 +894,6 @@ const QZ = (() => {
     if(g.mode!=='outro'||g.struck)return;
     g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,breaks,order};
+  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,enrageAt,breach};
 })();
 if(typeof module!=='undefined')module.exports=QZ;

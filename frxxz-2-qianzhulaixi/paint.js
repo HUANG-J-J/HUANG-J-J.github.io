@@ -301,6 +301,15 @@ const View=(()=>{
       sprite('eye_'+e.id+'_'+state,e.x,e.y-3,1);
       if(state==='cd')ring(e.x,e.y,26,e.color,1.7,-pi/2,-pi/2+turn*(1-(e.ready-t)/43));
       label(e.name+(e.broken?'':state==='cd'?' '+Math.ceil(e.ready-t):''),e.x,e.y+23,e.broken?'#86a2a1':e.color,10);
+      // 阵眼告急：红光闪烁，外圈是阵眼剩余气血，有傀儡在砸时圈更亮。
+      const s=g.siege;
+      if(s&&s.eye===e&&!e.broken){
+        const k=s.hp/s.max,beat=.5+.5*sin(t*(s.press?11:6));
+        glow(e.x,e.y,38+6*beat,'#ff4a2e'+(s.press?'66':'38'));
+        ring(e.x,e.y,33,'#2a0b0bcc',4);
+        ring(e.x,e.y,33,k<.35?'#ff3b2f':'#ffb347',3,-pi/2,-pi/2+turn*k);
+        label('告急',e.x,e.y-36,'#ffcf7a',11);
+      }
     }
   }
   function compass(g){
@@ -316,6 +325,10 @@ const View=(()=>{
     for(const o of g.enemies)if(o.boss||o.elite)disk(o.x*project(o),o.y*project(o),o.boss?10:6,'#ff755b');
     for(const d of g.drops)if(d.bag)sprite('bag',d.x*project(d),d.y*project(d),2);
     if(!g.down)star(pts,'#dec98c60',2,2);
+    if(g.siege&&!g.siege.eye.broken){
+      const u=pts[g.eyes.indexOf(g.siege.eye)],beat=.5+.5*Math.sin(g.t*8);
+      ring(u.x,u.y,20+6*beat,'#ff5a3c',4);
+    }
     if(g.lastEye){
       const j=g.eyes.indexOf(g.lastEye),u=pts[j];
       for(let i=0;i<5;i++){
@@ -397,6 +410,12 @@ const View=(()=>{
     power.action(g);hero(p,t);
     ctx.fillStyle='#1a1014';ctx.fillRect(p.x-11,p.y+16,22,3.2);
     ctx.fillStyle=p.hp/p.max<.25?'#ff4050':'#c8323c';ctx.fillRect(p.x-11,p.y+16,22*p.hp/p.max,3.2);
+    const s=g.siege;
+    if(s&&!s.eye.broken&&(Math.abs(s.eye.x-cx)>worldW*.5-24||Math.abs(s.eye.y-cy)>worldH*.5-24)){
+      const a=Math.atan2(s.eye.y-p.y,s.eye.x-p.x),r=74+3*sin(t*9);
+      label('!',p.x+cos(a)*r,p.y+sin(a)*r,'#ffb347',18);
+      label(s.eye.name,p.x+cos(a)*(r-15),p.y+sin(a)*(r-15),s.eye.color,10);
+    }
     if(g.boss&&g.boss.hp>0&&!visible.includes(g.boss)){
       const a=Math.atan2(g.boss.y-p.y,g.boss.x-p.x);
       label('◆',p.x+cos(a)*61,p.y+sin(a)*61,'#ef6c46',16);

@@ -293,6 +293,8 @@ function events(){
       case 'break':hitstop=.034;Sound.slam();break;
       case 'danger':Sound.telegraph();break;
       case 'crack':hitstop=.08;Sound.rumble();if(g.down===1)think('gap','糟了，那边的阵旗断了！');break;
+      case 'siege':Sound.gateBuzz();think('siege','有傀儡在砸'+a.name+'位阵旗，得赶过去！');break;
+      case 'saved':Sound.ring();think('saved','守住了。这面阵旗灵力更足了。');break;
       case 'bomb':g.shockUntil=g.t+.16;Sound.seed();break;
       case 'fury':Sound.molt();break;
       case 'boss':Sound.roar();if(save.sound)Sound.startMusic('boss');break;
