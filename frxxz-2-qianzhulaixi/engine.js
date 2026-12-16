@@ -4,8 +4,8 @@ const QZ = (() => {
   const valley=typeof module!=='undefined'?require('./terrain.js'):Valley;
   const shared=typeof module!=='undefined'?require('./inherited.js'):Inherited;
   const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hypot = Math.hypot;
-  // 2026-12-15 缩短：七分钟一局。5:45 首领出场、大阵崩溃，6:30 暴怒，7:00 雷万鹤出手。
-  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 420, bossAt = 345, enrageAt = 390, ritualFrom = 120;
+  // 七分钟一局。5:45 首领出场、大阵崩溃。首领半血（最迟 6:35）发狂，把韩立打到残血即进雷击结局；7:00 为兜底上限。
+  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 420, bossAt = 345, frenzyBy = 395, ritualFrom = 120;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi,v));
   const d2 = (a,b) => (a.x-b.x)**2+(a.y-b.y)**2;
   const angle = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
@@ -167,10 +167,10 @@ const QZ = (() => {
     // 每次破阵后让缺口先释放积压的傀儡，稍后再补充成队敌人。
     const breathing=g.down>0&&g.down<5&&t-g.brokeAt<9;
     if(t>=bossAt&&!g.boss){
-      // 首领出场：大阵崩溃，杂兵退散（不给经验），只留精英。首领单独压上来，别和满屏杂兵同时到。
+      // 首领出场：大阵崩溃，所有傀儡退散（不给经验）。首领战只有它一个。
       for(let i=0;i<5;i++)if(!g.eyes[i].broken)breach(g,i,true);
       g.siege=null;
-      for(const e of g.enemies)if(!e.elite){fx(g,'burst',e,.34,{r:e.r,color:'#c9b38a'});e.hp=0}
+      for(const e of g.enemies){fx(g,'burst',e,.34,{r:e.r,color:'#c9b38a'});e.hp=0}
       g.shots=g.shots.filter(s=>!s.enemy);
       g.boss=spawn(g,'boss',-PI/2,250);g.boss.attackAt=t+3.5;g.boss.openUntil=0;
       g.hazards=[];g.aura=null;g.links=[];g.ward=0;
@@ -181,7 +181,7 @@ const QZ = (() => {
       const phase=t%50, pulse=phase<38?.55+.45*phase/38:phase<42?1.35:.3;
       const cap=Math.min(140,Math.ceil((10+t*.47)*pulse)); // 同第一部 8+0.4t+深度项
       g.spawnIn=1/((t<25?1.32:3+t/20)*(g.boss?.32:1)); // 同第一部 3+t/20
-      if(!breathing&&g.enemies.length<cap){
+      if(!breathing&&!g.boss&&g.enemies.length<cap){
         let x=roll();
         const kind=t>210&&x<.065?'drill':t>132&&x<.14?'kite':t>72&&x<.24?'mantis':
           t>112&&x<.31?'archer':t>125&&x<.39?'bomb':t>175&&x<.49?'guard':t>40&&x<.63?'swift':'beast';
@@ -315,13 +315,17 @@ const QZ = (() => {
   function aoe(g,o,r,damage,knock=0,bossMultiplier=1){
     for(const e of g.enemies)if(e.hp>0&&d2(e,o)<(r+e.r)**2)hit(g,e,damage*(e.boss?bossMultiplier:1),knock,o);
   }
-  function hurt(g,n,source){
+  function hurt(g,n,source,raw=false){
     const p=g.p;if(p.hurt>0||p.hp<=0)return;
     if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
-    let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
+    if(!raw&&source==='boss'&&g.boss&&g.boss.enraged)n*=1.5;
+    let damage=raw?n:n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
     const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=.5;
     if(p.hp<=0&&before>p.max*.1&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
+    if(g.boss&&g.boss.enraged&&p.hp<=p.max*.15){
+      p.hp=Math.max(1,p.hp);g.lastHp=g.boss.hp;g.mode='outro';event(g,'finish');return;
+    }
     if(g.ranks[8]){
       aoe(g,p,51,10+6*g.ranks[8],8);
       fx(g,'recoil',p,.24,{r:51});
@@ -536,7 +540,8 @@ const QZ = (() => {
     }
   }
   function exhaust(g,e,seconds){
-    e.state='rest';e.next=g.t+seconds;e.attackAt=e.next+.34;
+    if(e.boss&&e.enraged)seconds*=.35;
+    e.state='rest';e.next=g.t+seconds;e.attackAt=e.next+(e.enraged?.12:.34);
     e.openUntil=e.next;event(g,'vent');
     fx(g,'spark',e,.32,{r:29,a:g.t});
   }
@@ -547,10 +552,6 @@ const QZ = (() => {
   }
   function lion(g,e,d){
     const t=g.t;
-    if(t>=enrageAt&&!e.enraged){
-      e.enraged=true;e.pattern=0;event(g,'fury');fx(g,'quake',e,.56,{r:70});
-    }
-    if(t>=end-1.65){pre(g,e,'beam',3,15);return}
     // 远离也会被追跳。起手锁定方向，落地或连续招式结束才露出机核。
     const deck=e.enraged?['rush','quake','leap','sweep','aim','clap']:['beam','rush','clap','leap','aim','quake','sweep'];
     let what=deck[e.pattern++%deck.length];
@@ -558,8 +559,13 @@ const QZ = (() => {
     if(what==='leap'){leap(g,e);return}
     if(what==='clap'&&d>113)what='rush';
     e.repeatRush=e.enraged&&what==='rush';e.aftershock=e.enraged&&what==='quake';
-    if(e.enraged&&(what==='beam'||what==='rush'||what==='aim'))mark(g,g.p,38,.94,22,'boss');
-    const delay={clap:.8,rush:.69,quake:.93,sweep:1.12,aim:.77,beam:.83}[what]*(e.enraged?1:1.25);
+    if(e.enraged){
+      // 发狂：每招同时在脚下和身边落三处地刺，再向四周放一圈弹幕。
+      mark(g,g.p,40,.62,22,'boss');
+      for(let k=0;k<2;k++)mark(g,{x:g.p.x+(g.rnd()-.5)*110,y:g.p.y+(g.rnd()-.5)*110},38,.75+k*.12,22,'boss');
+      for(let k=0;k<12;k++)shoot(g,'bolt',e,k*TAU/12+e.pattern*.26,150,24,3.2,5,{enemy:true,sky:true});
+    }
+    const delay={clap:.8,rush:.69,quake:.93,sweep:1.12,aim:.77,beam:.83}[what]*(e.enraged?.6:1);
     const size={clap:116,rush:35,quake:55,sweep:13,aim:4,beam:15}[what];
     pre(g,e,what,delay,size);
     if(what==='sweep'){e.arc=e.enraged?2.35:1.88;e.start=e.dir-e.arc*.5}
@@ -652,12 +658,16 @@ const QZ = (() => {
     const p=g.p,t=g.t;
     currents(g);siege(g);
     if(!g.formed&&t>=ritualFrom){g.formed=true;event(g,'formed')}
-    // 结局铺垫：最后 20 秒天上落雷，每 3 秒劈首领一下（剧情伤害，不计入玩家战绩，劈不死），首领被劈得一顿。
+    // 首领半血（最迟 6:35）发狂：出招间隔 0.5 秒、前摇六成、伤害 ×1.5、每招追加脚下地刺。
+    // 发狂后把韩立打到 15% 以下就进雷击结局；7 秒还没打残就用躲不开的绝招兜底。
     const b=g.boss;
-    if(b&&b.hp>0&&t>=end-20&&t>=(g.thunderAt||0)){
-      g.thunderAt=t+3;
-      const bolt=Math.min(b.hp-1,Math.round(b.max*.03));b.hp-=bolt;g.thunderDamage=(g.thunderDamage||0)+bolt;b.stop=Math.max(b.stop||0,t+.45);b.flash=.12;
-      fx(g,'thunder',b,.55,{r:b.r});event(g,'thunder');
+    if(b&&b.hp>0&&!b.enraged&&(b.hp<=b.max*.5||t>=frenzyBy)){
+      b.enraged=true;b.frenzyAt=t;b.pattern=0;b.state='rest';b.next=t+.6;b.attackAt=t+.6;
+      g.hazards=[];event(g,'fury');fx(g,'quake',b,.7,{r:90});fx(g,'union',b,.8,{r:120});
+    }
+    if(b&&b.enraged&&g.mode==='play'&&t>=b.frenzyAt+7){
+      fx(g,'quake',p,.7,{r:110});fx(g,'beam',b,.5,{to:{x:p.x,y:p.y}});
+      p.hurt=0;hurt(g,Math.max(0,p.hp-Math.max(1,Math.floor(p.max*.1))),'boss',true);
     }
     for(const e of g.eyes)if(!e.broken&&t-e.pressed>3)e.shell=Math.min(100,e.shell+.5*dt);
     // 首领前兆：出场前 12 秒起，剩下的阵旗每 2.4 秒断一面，地动加剧。
@@ -732,7 +742,7 @@ const QZ = (() => {
   }
   function attack(g,e){
     const t=g.t,p=g.p,k=e.kind;
-    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?(e.enraged?1.53:2.05):e.elite?3.1:k==='archer'?4.35:2.7);
+    e.state='rest';e.next=t+.44;e.attackAt=t+(e.boss?(e.enraged?.5:1.6):e.elite?3.1:k==='archer'?4.35:2.7);
     switch(e.what){
       case 'clap':{
         const reach=e.size,half=e.boss?1.23:1;
@@ -920,6 +930,6 @@ const QZ = (() => {
     if(g.mode!=='outro'||g.struck)return;
     g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,enrageAt,ritualFrom,breach};
+  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,frenzyBy,ritualFrom,breach};
 })();
 if(typeof module!=='undefined')module.exports=QZ;

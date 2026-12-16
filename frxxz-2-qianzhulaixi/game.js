@@ -295,12 +295,11 @@ function events(){
       case 'crack':hitstop=.08;Sound.rumble();if(g.down===1)think('gap','糟了，那边的阵旗断了！');break;
       case 'siege':Sound.gateBuzz();think('siege','有傀儡在砸'+a.name+'位阵旗，得赶过去！');break;
       case 'strain':Sound.rumble();think('strain','阵幕被挤得快撑不住了，不能光躲着！');break;
-      case 'thunder':Sound.slam();hitstop=Math.max(hitstop,.05);think('thunder','天上……怎么打起雷来了？');break;
       case 'omen':Sound.rumble();think('omen','阵旗一面面在断……有大家伙要来了！');break;
       case 'formed':think('formed','阵法初成，五旗连亮就能合阵。');break;
       case 'saved':Sound.ring();think('saved','守住了。这面阵旗灵力更足了。');break;
       case 'bomb':g.shockUntil=g.t+.16;Sound.seed();break;
-      case 'fury':Sound.molt();break;
+      case 'fury':Sound.molt();Sound.roar();hitstop=.12;think('fury','这傀儡……发狂了！');break;
       case 'boss':Sound.roar();if(save.sound)Sound.startMusic('boss');break;
     }
   }
