@@ -5,7 +5,7 @@ const QZ = (() => {
   const shared=typeof module!=='undefined'?require('./inherited.js'):Inherited;
   const PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin, hypot = Math.hypot;
   // 2026-12-15 缩短：七分钟一局。5:45 首领出场、大阵崩溃，6:30 暴怒，7:00 雷万鹤出手。
-  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 420, bossAt = 345, enrageAt = 390;
+  const dt = 1 / 60, field = 1080, radius = 300, shieldRadius = 325, end = 420, bossAt = 345, enrageAt = 390, ritualFrom = 120;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi,v));
   const d2 = (a,b) => (a.x-b.x)**2+(a.y-b.y)**2;
   const angle = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
@@ -57,7 +57,7 @@ const QZ = (() => {
     const rnd=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
     const g={rnd,silent,tick:0,t:0,mode:'play',p:{x:0,y:shieldRadius+1,face:1,hp:100,max:100,hurt:0,move:0,phase:0},
       kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(8).fill(false),
-      slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false})),
+      slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false,shell:100,pressed:-9})),
       enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
       spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
       boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0,
@@ -93,6 +93,16 @@ const QZ = (() => {
     if(e.entered)return;
     const i=sector(e.x,e.y);
     if(g.eyes[i].broken){e.entered=true;return}
+    // 玩家在阵里待满 4 秒，挤在完好阵幕上的傀儡就会磨损这一段（普通 0.45/秒，精英 1.2/秒）。
+    // 专治躲阵：在阵外跑、路过阵眼不受影响。
+    const eye=g.eyes[i];
+    if(!(g.inside>4)||e.siege)return push(g,e,edge); // 攻阵傀儡已在砸阵眼气血，不重复算
+    eye.shell-=(e.elite?1.2:.45)*dt;eye.pressed=g.t;
+    if(eye.shell<60&&!g.strained){g.strained=true;event(g,'strain',eye)}
+    if(eye.shell<=0){breach(g,i);e.entered=true;return}
+    push(g,e,edge);
+  }
+  function push(g,e,edge){
     if(e.pack)e.pack.broken=true;
     if(e.state==='rush'){e.state='rest';e.next=g.t+.19}
     const a=Math.atan2(e.y,e.x);
@@ -144,10 +154,10 @@ const QZ = (() => {
       }
     }
     valley.settle(center(q,field-size));
-    const scale=g.t/540;
+    const scale=g.t/400; // 七分钟版：血量曲线按 400 秒压缩（原按 540 秒）
     const hp=boss?base:Math.round(base*((elite?1.1:.8)+scale*2.6+scale*scale*(elite?7.5:9.2)+Math.max(0,scale-.43)*3.4));
     let e={...q,kind,id:g.enemyId++,v:v*(boss?1:1.08+.22*g.rnd()+scale*.58),r:size,
-      power:power*.72*(1+.67*Math.min(1,g.t/bossAt)),hp,max:hp,xp:Math.round(xp*(1+Math.min(1.86,Math.max(0,g.t-46)/110))),face:q.x>g.p.x?-1:1,flash:0,attackAt:g.t+.9+g.rnd()*1.7,
+      power:power*.72*(1+.67*Math.min(1,g.t/bossAt)),hp,max:hp,xp:Math.round(xp*(1+Math.min(1.2,Math.max(0,g.t-46)/160))),face:q.x>g.p.x?-1:1,flash:0,attackAt:g.t+.9+g.rnd()*1.7,
       stop:0,slow:0,state:'move',next:0,pattern:0,age:0,kx:0,ky:0,ax:0,ay:0,step:0,boss,elite};
     g.enemies.push(e);
     return e;
@@ -162,15 +172,15 @@ const QZ = (() => {
       g.siege=null;
       for(const e of g.enemies)if(!e.elite){fx(g,'burst',e,.34,{r:e.r,color:'#c9b38a'});e.hp=0}
       g.shots=g.shots.filter(s=>!s.enemy);
-      g.boss=spawn(g,'boss',-PI/2,142);g.boss.attackAt=t+2.2;g.boss.openUntil=0;
+      g.boss=spawn(g,'boss',-PI/2,250);g.boss.attackAt=t+3.5;g.boss.openUntil=0;
       g.hazards=[];g.aura=null;g.links=[];g.ward=0;
       event(g,'boss');
     }
     g.spawnIn-=dt;
     if(g.spawnIn<=0){
       const phase=t%50, pulse=phase<38?.55+.45*phase/38:phase<42?1.35:.3;
-      const cap=Math.min(116,Math.ceil((13+t*.39)*pulse));
-      g.spawnIn=1/((t<25?1.32:2.5+u*5.7)*(g.boss?.32:1));
+      const cap=Math.min(140,Math.ceil((10+t*.47)*pulse)); // 同第一部 8+0.4t+深度项
+      g.spawnIn=1/((t<25?1.32:3+t/20)*(g.boss?.32:1)); // 同第一部 3+t/20
       if(!breathing&&g.enemies.length<cap){
         let x=roll();
         const kind=t>210&&x<.065?'drill':t>132&&x<.14?'kite':t>72&&x<.24?'mantis':
@@ -308,9 +318,9 @@ const QZ = (() => {
   function hurt(g,n,source){
     const p=g.p;if(p.hurt>0||p.hp<=0)return;
     if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
-    if(source==='boss'&&g.boss&&!g.boss.enraged)n*=.75;
+    if(source==='boss'&&g.boss)n*=g.boss.enraged?.85:.6;
     let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
-    const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=.5;
+    const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=source==='boss'?1:.5;
     if(p.hp<=0&&before>p.max*.1&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
     if(g.ranks[8]){
@@ -613,13 +623,13 @@ const QZ = (() => {
         breach(g,g.eyes.indexOf(s.eye));g.siege=null;g.siegeAt=t+24-6*u;
       }else if((!foes.length&&t>s.at+3)||s.quiet>5){
         for(const e of foes){e.siege=null;e.atPost=false}
-        const e=s.eye;e.saved=(e.saved||0)+1;e.ready=Math.min(e.ready,t);g.saved++;g.siege=null;g.siegeAt=t+24-6*u;
+        const e=s.eye;e.saved=(e.saved||0)+1;e.shell=100;e.ready=Math.min(e.ready,t);g.saved++;g.siege=null;g.siegeAt=t+24-6*u;
         for(let k=0;k<6;k++)g.drops.push(valley.settle(center({...point(e,k*TAU/6,18),t,xp:3+Math.round(4*u)},field-6)));
         fx(g,'ring',e,.8,{color:e.color,r:70});event(g,'saved',e);
       }
       return;
     }
-    if(t<g.siegeAt||t>=bossAt-8||g.boss)return;
+    if(t<g.siegeAt||t>=bossAt-16||g.boss)return;
     const open=g.eyes.filter(e=>!e.broken);
     if(!open.length)return;
     open.sort((a,b)=>d2(b,g.p)-d2(a,g.p));
@@ -642,6 +652,13 @@ const QZ = (() => {
   function arrays(g){
     const p=g.p,t=g.t;
     currents(g);siege(g);
+    if(!g.formed&&t>=ritualFrom){g.formed=true;event(g,'formed')}
+    for(const e of g.eyes)if(!e.broken&&t-e.pressed>3)e.shell=Math.min(100,e.shell+.5*dt);
+    // 首领前兆：出场前 12 秒起，剩下的阵旗每 2.4 秒断一面，地动加剧。
+    if(!g.boss&&t>=bossAt-12&&t>=(g.collapseAt||0)){
+      const i=g.eyes.findIndex(e=>!e.broken);
+      if(i>=0){if(!g.omen){g.omen=true;event(g,'omen')}breach(g,i);g.collapseAt=t+2.4}
+    }
     if(g.ritual>0){
       if(g.tick%21===0){
         const q=nearest(g,p,390,true);
@@ -657,7 +674,7 @@ const QZ = (() => {
     for(const e of g.eyes){
       if(e.broken||e.ready>t||d2(e,p)>25*25)continue;
       const power=clamp(e.used*.34+(t/350)*.63+(e.saved||0)*.2,0,1);
-      e.ready=t+43;e.used++;e.lit=!g.down;join(g,e,power);
+      e.ready=t+43;e.used++;e.lit=!g.down;e.litUntil=t+25;join(g,e,power);
       fx(g,'element',e,.85,{key:e.id,r:e.id==='wood'||e.id==='water'?132+power*76:110});
       event(g,'eye',e);
       switch(e.id){
@@ -686,7 +703,7 @@ const QZ = (() => {
           aoe(g,e,110,14+power*21,60);
           if(power>.32)g.barrier={x:e.x,y:e.y,r:55,until:t+3+4*power};break;
       }
-      if(g.eyes.every(x=>x.lit)){
+      if(t>=ritualFrom&&g.eyes.every(x=>x.lit&&x.litUntil>t)){
         g.potency=Math.min(1,t/315);g.ritual=5;g.combos++;fx(g,'union',p,.96,{r:114});
         g.eyes.forEach(x=>x.lit=false);
         for(const u of g.enemies)if(!u.boss)u.stop=t+1+g.potency;
@@ -871,6 +888,7 @@ const QZ = (() => {
     }
     const p=g.p;
     p.hurt=Math.max(0,p.hurt-dt);
+    g.inside=hypot(p.x,p.y)<shieldRadius?(g.inside||0)+dt:0;
     if(g.tick%300===0&&g.ranks[13])heal(g,g.ranks[13]*1.5);
     let d=hypot(x,y);
     if(d>.05){
@@ -894,6 +912,6 @@ const QZ = (() => {
     if(g.mode!=='outro'||g.struck)return;
     g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,enrageAt,breach};
+  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,enrageAt,ritualFrom,breach};
 })();
 if(typeof module!=='undefined')module.exports=QZ;

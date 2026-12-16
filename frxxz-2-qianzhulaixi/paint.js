@@ -303,6 +303,10 @@ const View=(()=>{
       label(e.name+(e.broken?'':state==='cd'?' '+Math.ceil(e.ready-t):''),e.x,e.y+23,e.broken?'#86a2a1':e.color,10);
       // 阵眼告急：红光闪烁，外圈是阵眼剩余气血，有傀儡在砸时圈更亮。
       const s=g.siege;
+      if(!e.broken&&e.shell<97&&!(s&&s.eye===e)){
+        const k=e.shell/100;
+        ring(e.x,e.y,31,'#2a0b0b99',3);ring(e.x,e.y,31,k<.35?'#ff3b2f':'#d9c38a',2,-pi/2,-pi/2+turn*k);
+      }
       if(s&&s.eye===e&&!e.broken){
         const k=s.hp/s.max,beat=.5+.5*sin(t*(s.press?11:6));
         glow(e.x,e.y,38+6*beat,'#ff4a2e'+(s.press?'66':'38'));
