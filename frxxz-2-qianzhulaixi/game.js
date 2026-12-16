@@ -282,6 +282,7 @@ function events(){
       case 'cast':[Sound.slash,Sound.knife,Sound.brickHit,Sound.flag,Sound.ring,Sound.thread,Sound.fire][a]();break;
       case 'hurt':Sound.hurt();break;
       case 'dead':Sound.heart();break;
+      case 'doom':Sound.slam();Sound.heart();hitstop=.22;g.lastThought=-99;think('doom','……难道今日便要葬身于此？');break;
       case 'pulse':Sound.giant();break;
       case 'eye':Sound.ring();break;
       case 'elite':Sound.gateBuzz();break;

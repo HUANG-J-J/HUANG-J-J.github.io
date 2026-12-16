@@ -365,7 +365,7 @@ const View=(()=>{
     const key=giant?'lion':k==='beast'?'beast_walk':k==='swift'?'hound':k;
     const m=asset['puppet_'+key],special=m.n===3;
     const scale=e.boss?1.24:giant?.71:e.elite?1.02:k==='swift'?.8:k==='guard'?.79:k==='kite'?.97:special?.94:.74;
-    const attack=e.state==='wind'||e.state==='rush'||e.state==='sweep';
+    const attack=e.raise||e.state==='wind'||e.state==='rush'||e.state==='sweep';
     let frame=Math.floor(e.step*9+e.id)%4;
     if(giant)frame=attack?3:[0,1,2,1][Math.floor(t*5)%4];
     if(special)frame=attack?2:k==='kite'?[0,1,2,1][Math.floor(t*7)%4]:Math.floor(e.step*7+e.id)%2;
@@ -393,7 +393,8 @@ const View=(()=>{
   }
   function hero(p,t,s=1){
     const guarded=p.blockedUntil>t;
-    const key=!guarded&&p.hurt>.41?'han_hurt':p.move?'han_walk':'han_idle';
+    const key=p.down||!guarded&&p.hurt>.41?'han_hurt':p.move?'han_walk':'han_idle';
+    if(p.down)glow(p.x,p.y+4,20+3*sin(t*9),'#ff2a3a66');
     disk(p.x,p.y+7,12*s,'#041114b3',5*s);
     if(p.hurt>0)ring(p.x,p.y+3,11*s,'#8cffe2a1',.85);
     if(!guarded&&p.hurt>0&&Math.floor(t*17)%2)ctx.globalAlpha=.5;

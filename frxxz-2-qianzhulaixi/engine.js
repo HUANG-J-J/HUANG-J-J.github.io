@@ -39,7 +39,8 @@ const QZ = (() => {
   ].map((item,id)=>{
     if(!Array.isArray(item))return item;
     const [name,icon,first,up,evo,effect,pair]=item;
-    return {id,name,icon,first,up,evo,effect,max:id===shared.pairs.beads?2:5,pair:pair==null?null:pair+8};
+    // 12.16 用户定：被动不多于武器。控物术、御风诀、护盾符停用（保留编号，不进三选一），剩 7 门对 8 件武器。
+    return {id,name,icon,first,up,evo,effect,max:id===shared.pairs.beads?2:5,pair:pair==null?null:pair+8,off:[9,12,15].includes(id)};
   });
   const healId=arts.length;
   const kinds = {
@@ -210,7 +211,7 @@ const QZ = (() => {
     }
   }
   function candidates(g){
-    const pool=arts.filter(({id,max})=>g.ranks[id]<max&&(g.ranks[id]||(id<8?g.slots:g.passives).length<5)).map(a=>a.id);
+    const pool=arts.filter(({id,max,off})=>!off&&g.ranks[id]<max&&(g.ranks[id]||(id<8?g.slots:g.passives).length<5)).map(a=>a.id);
     for(let i=pool.length-1;i>0;i--){
       const j=Math.floor(g.rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
     }
@@ -316,21 +317,28 @@ const QZ = (() => {
     for(const e of g.enemies)if(e.hp>0&&d2(e,o)<(r+e.r)**2)hit(g,e,damage*(e.boss?bossMultiplier:1),knock,o);
   }
   function hurt(g,n,source,raw=false){
-    const p=g.p;if(p.hurt>0||p.hp<=0)return;
+    const p=g.p;if(p.hurt>0||p.hp<=0||g.doom)return;
     if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
     if(!raw&&source==='boss'&&g.boss&&g.boss.enraged)n*=1.5;
     let damage=raw?n:n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
     const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=.5;
     if(p.hp<=0&&before>p.max*.1&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
-    if(g.boss&&g.boss.enraged&&p.hp<=p.max*.15){
-      p.hp=Math.max(1,p.hp);g.lastHp=g.boss.hp;g.mode='outro';event(g,'finish');return;
-    }
+    if(g.boss&&g.boss.enraged&&p.hp<=p.max*.15){doom(g);return}
     if(g.ranks[8]){
       aoe(g,p,51,10+6*g.ranks[8],8);
       fx(g,'recoil',p,.24,{r:51});
     }
     if(p.hp<=0){p.hp=0;g.mode='dead';g.death=source;event(g,'dead')}
+  }
+  // 濒死：韩立被打残跪地，残血留一线；巨傀逼近举爪，1.8 秒后雷落进结局。
+  function doom(g){
+    if(g.doom)return;
+    const p=g.p,b=g.boss;
+    p.hp=Math.max(p.hp,Math.ceil(p.max*.06));p.hurt=0;p.down=true;p.move=0;
+    g.doom=g.t+1.8;b.state='rest';b.lift=0;b.stop=0;
+    g.hazards=[];g.shots=[];
+    fx(g,'quake',p,.6,{r:80});event(g,'doom');
   }
   function nearest(g,p,max=260,focus=false,skip=null){
     let best=null,score=Infinity;
@@ -665,7 +673,7 @@ const QZ = (() => {
       b.enraged=true;b.frenzyAt=t;b.pattern=0;b.state='rest';b.next=t+.6;b.attackAt=t+.6;
       g.hazards=[];event(g,'fury');fx(g,'quake',b,.7,{r:90});fx(g,'union',b,.8,{r:120});
     }
-    if(b&&b.enraged&&g.mode==='play'&&t>=b.frenzyAt+7){
+    if(b&&b.enraged&&g.mode==='play'&&!g.doom&&t>=b.frenzyAt+7){
       fx(g,'quake',p,.7,{r:110});fx(g,'beam',b,.5,{to:{x:p.x,y:p.y}});
       p.hurt=0;hurt(g,Math.max(0,p.hp-Math.max(1,Math.floor(p.max*.1))),'boss',true);
     }
@@ -904,6 +912,16 @@ const QZ = (() => {
     }
     const p=g.p;
     p.hurt=Math.max(0,p.hurt-dt);
+    if(g.doom){
+      const b=g.boss,dx=p.x-b.x,dy=p.y-b.y,d=hypot(dx,dy);
+      // 头 0.4 秒韩立被这一击掀飞，之后巨傀缓步逼近、举爪。
+      if(g.t<g.doom-1.4&&d<130&&d>0){const px=p.x,py=p.y;p.x+=dx/d*240*dt;p.y+=dy/d*240*dt;center(p);valley.move(p,px,py)}
+      else if(d>72){b.x+=dx/d*60*dt;b.y+=dy/d*60*dt}
+      if(Math.abs(dx)>2)b.face=Math.sign(dx);
+      b.state='rest';b.raise=g.t>=g.doom-1;
+      if(g.t>=g.doom){g.lastHp=b.hp;g.mode='outro';event(g,'finish')}
+      return;
+    }
     g.inside=hypot(p.x,p.y)<shieldRadius?(g.inside||0)+dt:0;
     if(g.tick%300===0&&g.ranks[13])heal(g,g.ranks[13]*1.5);
     let d=hypot(x,y);
