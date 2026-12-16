@@ -109,6 +109,11 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
         break;
       }
       case 'hurt':frame('fx_slash',x,y-11,55,k,-.44,fade);break;
+      case 'thunder':
+        glow(x,y-10,70,'#dbffffaa');
+        turned('fx_thunder',x,y-34,0,1.4,Math.min(3,k*5),fade);
+        frame('spark',x,y,80,k,0,fade);
+        break;
       case 'spark':
         if(f.crit)frame('spark',x,y-9,r*1.14,k,f.a,fade);
         else turned('fx_hit',x,y-7,0,1,Math.min(3,k*4),fade);

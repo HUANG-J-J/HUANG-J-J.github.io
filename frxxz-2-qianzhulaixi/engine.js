@@ -47,7 +47,7 @@ const QZ = (() => {
     bomb:[17,43,9,15,2], guard:[92,26,14,14,3], elite:[390,32,18,18,10],
     mantis:[34,41,11,12,2], kite:[18,36,10,8,2], drill:[44,32,12,14,3],
     crab:[345,29,22,18,10], weaver:[290,31,18,16,10], sentinel:[420,34,20,20,10],
-    boss:[258000,75,29,26,0]
+    boss:[140000,75,29,26,0]
   };
   // 《血色禁地》同一张经验表。守阵没有纵向探索，改由敌群批次提供高阶灵气。
   const XPT=[12,18,24,30,36,44,54,64,75,95,120,150,230,240,250,260,270,280];
@@ -318,9 +318,8 @@ const QZ = (() => {
   function hurt(g,n,source){
     const p=g.p;if(p.hurt>0||p.hp<=0)return;
     if(g.ward&&g.t<g.wardUntil){g.ward=0;p.hurt=.5;p.blockedUntil=g.t+.5;fx(g,'parry',p,.28,{r:33});event(g,'ward');return}
-    if(source==='boss'&&g.boss)n*=g.boss.enraged?.85:.6;
     let damage=n*(1-.06*g.ranks[8])*(p.hp<p.max*.25?.7:1);
-    const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=source==='boss'?1:.5;
+    const before=p.hp;p.hp-=Math.ceil(damage);p.hurt=.5;
     if(p.hp<=0&&before>p.max*.1&&g.t>=g.mercy){g.mercy=g.t+45;p.hp=1;p.hurt=1.4;event(g,'mercy')}
     fx(g,'hurt',p,.27);event(g,'hurt');
     if(g.ranks[8]){
@@ -653,6 +652,13 @@ const QZ = (() => {
     const p=g.p,t=g.t;
     currents(g);siege(g);
     if(!g.formed&&t>=ritualFrom){g.formed=true;event(g,'formed')}
+    // 结局铺垫：最后 20 秒天上落雷，每 3 秒劈首领一下（剧情伤害，不计入玩家战绩，劈不死），首领被劈得一顿。
+    const b=g.boss;
+    if(b&&b.hp>0&&t>=end-20&&t>=(g.thunderAt||0)){
+      g.thunderAt=t+3;
+      const bolt=Math.min(b.hp-1,Math.round(b.max*.03));b.hp-=bolt;g.thunderDamage=(g.thunderDamage||0)+bolt;b.stop=Math.max(b.stop||0,t+.45);b.flash=.12;
+      fx(g,'thunder',b,.55,{r:b.r});event(g,'thunder');
+    }
     for(const e of g.eyes)if(!e.broken&&t-e.pressed>3)e.shell=Math.min(100,e.shell+.5*dt);
     // 首领前兆：出场前 12 秒起，剩下的阵旗每 2.4 秒断一面，地动加剧。
     if(!g.boss&&t>=bossAt-12&&t>=(g.collapseAt||0)){
@@ -906,6 +912,8 @@ const QZ = (() => {
     if(g.mode==='play')hazards(g);
     if(g.mode==='play')enemies(g);
     if(g.mode==='play')drops(g);
+    // 玩家在雷落之前就把巨傀打爆：提前进结局，雷万鹤照样出手收拾叶师兄。
+    if(g.mode==='play'&&g.boss&&g.boss.hp<=0){g.lastHp=0;g.mode='outro';event(g,'finish')}
   }
   // 结局清场独立处理，不触发伤害、经验、装备与击杀奖励。
   function strike(g){
