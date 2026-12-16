@@ -142,7 +142,7 @@ function evoHint(id){
   return ws.length?'可助 '+ws.join('、')+' 进化':'';
 }
 function evoTalk(id){
-  const k=id<8?id:g.slots.find(i=>art[i].pair===id&&QZ.canEvolve(g,i));
+  const k=QZ.weapon(id)?id:g.slots.find(i=>art[i].pair===id&&QZ.canEvolve(g,i));
   if(k!=null&&QZ.canEvolve(g,k))think('evo','万事俱备，就差一个储物袋了。');
 }
 // 选法建议随本次候选计算，不与战斗中的自语共用冷却或去重。
@@ -150,7 +150,7 @@ function advise(){
   const hints=[];
   g.choices.forEach((id,i)=>{
     if(id===QZ.healId)return;
-    const weapon=id<8;
+    const weapon=QZ.weapon(id);
     if(!weapon&&g.ranks[id])return;
     const matches=weapon?(g.ranks[art[id].pair]?[id]:[]):g.slots.filter(w=>art[w].pair===id&&!g.evolved[w]);
     if(!matches.length)return;
@@ -241,7 +241,7 @@ function pause(){
 const touch=matchMedia('(pointer:coarse)').matches;
 function guides(){
   if(!touch)set('#keysHint','方向键或 WASD 移动，1、2、3 选卡，Esc 暂停。');
-  for(const a of [...art,...QZ.elements]){
+  for(const a of [...art.filter(x=>!x.off),...QZ.elements]){
     const eye=typeof a.id==='string',li=document.createElement('li'),text=document.createElement('div');
     const head=document.createElement('b'),line=document.createElement('span');
     head.textContent=eye?a.name+'阵 · '+a.title:a.name;line.textContent=eye?a.text:a.first;

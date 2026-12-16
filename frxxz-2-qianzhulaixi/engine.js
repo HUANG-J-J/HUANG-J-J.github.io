@@ -35,14 +35,17 @@ const QZ = (() => {
     ['神识','icon_sense','吸取灵气更远，经验增加 8%','吸取更远，经验再增 8%'],
     ['护盾符','talisman','气血上限提高 22 并回复','气血上限再加 22 并回复'],
     ['混元珠','bead','投射物 +1','投射物再加 1'],
-    ['培元丹','cultivation_pill','气血上限 +20','气血上限再加 20']
+    ['培元丹','cultivation_pill','气血上限 +20','气血上限再加 20'],
+    // 12.16 用户定：金光砖、天雷子从第一部带回来，排在功法后面以免改动旧编号。
+    shared.definition(18),
+    shared.definition(19)
   ].map((item,id)=>{
     if(!Array.isArray(item))return item;
     const [name,icon,first,up,evo,effect,pair]=item;
     // 12.16 用户定：被动不多于武器。控物术、御风诀、护盾符停用（保留编号，不进三选一），剩 7 门对 8 件武器。
     return {id,name,icon,first,up,evo,effect,max:id===shared.pairs.beads?2:5,pair:pair==null?null:pair+8,off:[9,12,15].includes(id)};
   });
-  const healId=arts.length;
+  const healId=arts.length,isW=id=>arts[id]?.evo!=null;
   const kinds = {
     beast: [14,35,10,7,1], swift:[10,53,8,6,1], archer:[28,29,10,9,2],
     bomb:[17,43,9,15,2], guard:[92,26,14,14,3], elite:[390,32,18,18,10],
@@ -57,8 +60,8 @@ const QZ = (() => {
     let n = seed>>>0;
     const rnd=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296};
     const g={rnd,silent,tick:0,t:0,mode:'play',p:{x:0,y:shieldRadius+1,face:1,hp:100,max:100,hurt:0,move:0,phase:0},
-      kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(8).fill(false),
-      slots:[0],passives:[],cd:Array(8).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false,shell:100,pressed:-9})),
+      kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(arts.length).fill(false),
+      slots:[0],passives:[],cd:Array(arts.length).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false,shell:100,pressed:-9})),
       enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
       spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
       boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0,
@@ -211,7 +214,7 @@ const QZ = (() => {
     }
   }
   function candidates(g){
-    const pool=arts.filter(({id,max,off})=>!off&&g.ranks[id]<max&&(g.ranks[id]||(id<8?g.slots:g.passives).length<5)).map(a=>a.id);
+    const pool=arts.filter(({id,max,off})=>!off&&g.ranks[id]<max&&(g.ranks[id]||(isW(id)?g.slots:g.passives).length<5)).map(a=>a.id);
     for(let i=pool.length-1;i>0;i--){
       const j=Math.floor(g.rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
     }
@@ -224,11 +227,11 @@ const QZ = (() => {
     if(h>=1)fx(g,'num',p,.8,{text:'+'+Math.ceil(h),color:'#8cffae',rise:44});
   }
   function upgrade(g,id){
-    if(!g.ranks[id])(id<8?g.slots:g.passives).push(id);
+    if(!g.ranks[id])(isW(id)?g.slots:g.passives).push(id);
     g.ranks[id]++;
     if(id===15){g.p.max+=22;heal(g,22)}
     if(id===shared.pairs.pill){g.p.max+=20;heal(g,20)}
-    if(id<8&&!shared.names[id])g.cd[id]=.06;
+    if(isW(id)&&!shared.names[id])g.cd[id]=.06;
     if(shared.names[id]&&g.ranks[id]===1)g.cd[id]=.4;
   }
   function canEvolve(g,id){return g.ranks[id]>=5 && g.ranks[arts[id].pair]>0 && !g.evolved[id]}
@@ -337,7 +340,7 @@ const QZ = (() => {
     const p=g.p,b=g.boss;
     p.hp=Math.max(p.hp,Math.ceil(p.max*.06));p.hurt=0;p.down=true;p.move=0;
     g.doom=g.t+1.8;b.state='rest';b.lift=0;b.stop=0;
-    g.hazards=[];g.shots=[];
+    // 可能在弹幕或地刺的循环里被调用：不能在这里换数组，留到下一帧开头清。
     fx(g,'quake',p,.6,{r:80});event(g,'doom');
   }
   function nearest(g,p,max=260,focus=false,skip=null){
@@ -913,6 +916,7 @@ const QZ = (() => {
     const p=g.p;
     p.hurt=Math.max(0,p.hurt-dt);
     if(g.doom){
+      g.hazards=[];g.shots=[];
       const b=g.boss,dx=p.x-b.x,dy=p.y-b.y,d=hypot(dx,dy);
       // 头 0.4 秒韩立被这一击掀飞，之后巨傀缓步逼近、举爪。
       if(g.t<g.doom-1.4&&d<130&&d>0){const px=p.x,py=p.y;p.x+=dx/d*240*dt;p.y+=dy/d*240*dt;center(p);valley.move(p,px,py)}
@@ -948,6 +952,6 @@ const QZ = (() => {
     if(g.mode!=='outro'||g.struck)return;
     g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {valley,healId,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,frenzyBy,ritualFrom,breach};
+  return {valley,healId,weapon:isW,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,frenzyBy,ritualFrom,breach};
 })();
 if(typeof module!=='undefined')module.exports=QZ;

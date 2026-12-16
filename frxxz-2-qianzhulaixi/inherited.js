@@ -3,6 +3,12 @@
 // checks/inherited.cjs 对照一代 dist/data.js 和 game.js 检查数据与动作，运行不依赖一代。
 const Inherited = (()=>{
 const WEAPONS = {
+  brick: { name: '金光砖', seal: '砖', cls: 'heavy', pair: 'spring', evo: '金光砖·山岳',
+    d: ['砸向妖物最密处', '伤害、范围提升', '冷却缩短', '伤害、范围提升', '伤害、范围大增'],
+    evoD: '金砖胀至小山大小，压中的小妖当场毙命。' },
+  seed: { name: '天雷子', seal: '雷', cls: 'heavy', pair: 'beads', evo: '混元雷珠',
+    d: ['扔进妖群炸开', '伤害、范围提升', '一次 2 颗', '伤害、范围提升', '一次 3 颗'],
+    evoD: '混元珠掩护连射，夹着天雷子连环爆炸。' },
   blades: { name: '金蚨子母刃', seal: '刃', cls: 'ranged', pair: 'sense', evo: '子母刃·八刃',
     d: ['子刃飞去又飞回', '子刃 3 柄', '子刃 5 柄', '子刃 6 柄', '八柄齐出，伤害大增'],
     evoD: '八柄子刃在妖群里追着穿来穿去，不再收回。' },
@@ -20,6 +26,8 @@ const WEAPONS = {
     evoD: '旗中青蛟化形，绕身游走，碰到的妖物都会被咬伤；每隔一会儿猛地甩开一圈，把周围妖物抽飞。' },
 };
 const WSTAT = {
+  brick: { cd: [9, 8.5, 8, 7.5, 7], r: [34, 38, 42, 46, 52], dmg: [90, 120, 150, 180, 230] },
+  seed: { cd: [3, 2.9, 2.8, 2.6, 2.4], n: [1, 1, 2, 2, 3], r: [22, 24, 26, 28, 32], dmg: [36, 46, 56, 66, 80] },
   blades: { cd: [2.4, 2.4, 2.3, 2.2, 2.0], n: [2, 3, 5, 6, 8], dmg: [7, 8, 9, 10, 18] },
   thread: { cd: [2.2, 2.0, 1.9, 1.8, 1.6], n: [1, 1, 2, 2, 3], dmg: [16, 22, 26, 32, 38] },
   shield: { n: [1, 2, 2, 3, 3], R: [22, 24, 26, 28, 30], w: [2.4, 2.6, 2.9, 3.2, 3.6], s: [1.1, 1.2, 1.35, 1.5, 1.7], dmg: [12, 15, 19, 24, 32] },
@@ -27,14 +35,15 @@ const WSTAT = {
   flag: { cd: [2.2, 2.1, 2.0, 1.9, 1.8], len: [26, 29, 32, 35, 40], dmg: [14, 18, 22, 26, 32] },
 };
 const PASSIVES = {
+  spring: { name: '长春功', seal: '春', max: 5, d: '每秒回血 +0.2' },
   steps: { name: '罗烟步', seal: '步', max: 5, d: '移动速度 +8%' },
   sense: { name: '神识', seal: '识', max: 5, d: '拾取范围 +25%' },
   pill: { name: '培元丹', seal: '丹', max: 5, d: '气血上限 +20' },
   beads: { name: '混元珠', seal: '珠', max: 2, d: '投射物 +1' },
 };
-const names={1:'blades',3:'flag',5:'thread',6:'fire',7:'shield'};
-const pairs={steps:11,sense:14,beads:16,pill:17};
-const icons={blades:'blade_mother',flag:'pennant',thread:'thread',fire:'fireball',shield:'shield'};
+const names={1:'blades',3:'flag',5:'thread',6:'fire',7:'shield',18:'brick',19:'seed'};
+const pairs={steps:11,spring:13,sense:14,beads:16,pill:17};
+const icons={blades:'blade_mother',flag:'pennant',thread:'thread',fire:'fireball',shield:'shield',brick:'brick',seed:'seed'};
 const S=390/250,TAU=2*Math.PI;
 function definition(id){
   const code=names[id],w=WEAPONS[code];
@@ -50,7 +59,7 @@ function create(state,damage,emit){
   const rand=(a,b)=>a+(b-a)*state.rnd(),stampNew=()=>++stamp;
   const calmPhase=()=>state.mode!=='play';
   const Sound={};
-  for(const key of ['knife','shield','flag','thread','fire'])Sound[key]=()=>emit(state,'inherited',key);
+  for(const key of ['knife','shield','flag','thread','fire','brickPre','brickHit','seed'])Sound[key]=()=>emit(state,'inherited',key);
   function nearby(x,y,r){
     let n=0;
     for(let i=0;i<enemies.live.length;i++){
@@ -75,7 +84,7 @@ function create(state,damage,emit){
     return true;
   }
   function addFx(kind,x,y,o){
-    if(!state.silent)effects.push({kind,x,y,...o});
+    if(!state.silent||kind==='brick')effects.push({kind,x,y,...o});
   }
   function animFx(ns,x,y,life,sc){addFx('anim',x,y,{ns,sc,life,max:life})}
   function ringFx(x,y,r,col,life){addFx('ring',x,y,{r,col,life,max:life})}
@@ -99,7 +108,7 @@ function create(state,damage,emit){
     for(const source of state.enemies){
       let m=mapped.get(source);
       if(!m){
-        m={source,id:source.id,type:source.kind,def:{},r:source.r/S,shieldCd:0,flagCd:0,bladeCd:0};
+        m={source,id:source.id,type:source.kind,def:{boss:!!source.boss,elite:!!source.elite},r:source.r/S,shieldCd:0,flagCd:0,bladeCd:0};
         mapped.set(source,m);
       }
       m.x=source.x/S;m.y=source.y/S;m.dead=source.hp<=0;
@@ -108,7 +117,7 @@ function create(state,damage,emit){
     }
     for(const u of shots.live)if(u.target&&u.target.source.hp<=0)u.target.dead=true;
     for(let i=effects.length-1;i>=0;i--){
-      const f=effects[i];if((f.life-=dt)<=0){effects.splice(i,1);continue}
+      const f=effects[i];if((f.life-=dt)<=0){if(f.kind==='brick'&&!f.done){land(f);if(state.silent)effects.splice(i,1);continue}effects.splice(i,1);continue}
       if(f.kind==='part'){f.x+=f.vx*dt;f.y+=f.vy*dt}
     }
     updateWeapons(dt);updateShots(dt);
@@ -136,6 +145,39 @@ function nearestN(n, maxD) {
     }
   }
   best.length = n; return best;
+}
+function densest(range) {
+  let best = null, bestN = -1; const E = enemies.live;
+  if (!E.length) return null;
+  for (let k = 0; k < 14; k++) {
+    const e = E[(state.rnd() * E.length) | 0];
+    if (e.dead || e.owner || e.def.prop || Math.abs(e.x - P.x) > range || Math.abs(e.y - P.y) > range * 1.6) continue;
+    const n = nearby(e.x, e.y, 30);
+    if (n > bestN) { bestN = n; best = e; }
+  }
+  return best || nearestN(1, range * 1.5)[0];
+}
+function boltPts(x, y) { const p = []; let bx = x + rand(-10, 10), by = y - 70; for (let k = 0; k <= 8; k++) { const f = k / 8; p.push(bx + (x - bx) * f + (k && k < 8 ? rand(-5, 5) : 0), by + (y - by) * f); } return p; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+// 一代 smite：小怪当场毙命，精英与首领吃整数伤害。二代用 source.hp。
+function smite(x, y, r, dmg) {
+  const st = stampNew(), n = nearby(x, y, r); let hit = 0;
+  for (let k = 0; k < n; k++) {
+    const e = enemies.live[NEAR[k]], big = e.def.boss || e.def.elite, dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1;
+    if (hitEnemy(e, big ? dmg : e.source.hp + 1, dx / d * 160, dy / d * 160, 'heavy', st)) hit++;
+  }
+  return hit;
+}
+// 一代 updateFx 的金砖落地：顿帧、闪白换成二代的震屏。
+function land(f) {
+  f.done = true;
+  const n = f.evo ? smite(f.x, f.y, f.r, f.dmg) : aoe(f.x, f.y, f.r, f.dmg, 140, 'heavy');
+  state.shockUntil = Math.max(state.shockUntil || 0, state.t + (f.evo ? .22 : n ? .14 : .06));
+  ringFx(f.x, f.y, f.r, '#ffe080', .35); burst(f.x, f.y, '#e8b840', f.evo ? 40 : 18, f.evo ? 180 : 120); burst(f.x, f.y, '#8a7a6a', 12, 80);
+  addFx('flash', f.x, f.y, { r: f.r, col: '255,220,120', life: .25, max: .25 });
+  if (f.evo) ringFx(f.x, f.y, f.r * 1.4, '#fff0b0', .5);
+  Sound.brickHit(); animFx('fx_dust', f.x, f.y, .4, f.r / 18);
+  f.life = .25; f.max = .25; f.kind = 'brickDown';
 }
 function inView(e) { return Math.abs(e.x - P.x) < VW / 2 && Math.abs(e.y - P.y) < VH / 2; }
 function randomInView() {
@@ -169,6 +211,32 @@ function updateWeapons(dt) {
           w.targets = ts.slice(); w.queue = n; w.qt = 0; w.fired = 0;
           w.t = s.cd[i] * cd;
         }
+        break;
+      }
+      case 'brick': {
+        if ((w.t -= dt) > 0) break;
+        const c = densest(120); if (!c) { w.t = .3; break; }
+        const r = evo ? 80 : s.r[i], dmg = evo ? s.dmg[i] * 2 : s.dmg[i];
+        addFx('brick', c.x, c.y, { r, dmg, life: .45, max: .45, evo, done: false });
+        Sound.brickPre();
+        w.t = (evo ? 6.5 : s.cd[i]) * cd;
+        break;
+      }
+      case 'seed': {
+        if ((w.t -= dt) > 0) break;
+        const n = s.n[i] + G.extra + (evo ? 1 : 0);
+        let any = false;
+        for (let k = 0; k < n; k++) {
+          const tg = k === 0 ? densest(110) : randomInView(); if (!tg) break; any = true;
+          newShot('seed', P.x, P.y, 0, 0, { tx: tg.x, ty: tg.y, dur: .55, t: -k * (evo ? .15 : .05), life: 2, dmg: s.dmg[i], rad: s.r[i], cls: 'heavy' });
+        }
+        if (!any) { w.t = .3; break; }
+        if (evo) for (let k = 0; k < 6; k++) {
+          const tg = randomInView(); if (!tg) break;
+          const a = Math.atan2(tg.y - P.y, tg.x - P.x) + rand(-.3, .3);
+          newShot('bead', P.x, P.y, Math.cos(a) * 120, Math.sin(a) * 120, { target: tg, tid: tg.id, life: 1.4, dmg: 10, pierce: 0, r: 3 });
+        }
+        w.t = (evo ? 2.2 : s.cd[i]) * cd;
         break;
       }
       case 'thread': {
@@ -319,6 +387,32 @@ function updateShots(dt) {
         }
         break;
       }
+      case 'seed': {
+        p.t += dt; if (p.t < 0) { p.x = P.x; p.y = P.y; p.ox = P.x; p.oy = P.y; break; }
+        const f = Math.min(1, p.t / p.dur);
+        p.x = lerp(p.ox, p.tx, f); p.y = lerp(p.oy, p.ty, f) - Math.sin(f * Math.PI) * 18;
+        if (f >= 1) {
+          const n = aoe(p.tx, p.ty, p.rad, p.dmg, 90, 'heavy');
+          // 不震屏、不顿帧（一次扔好几颗，连着震太晃）；靠闪光和雷光撑表现
+          ringFx(p.tx, p.ty, p.rad, '#9ac0ff', .3); addFx('bolt', p.tx, p.ty, { life: .28, max: .28, pts: boltPts(p.tx, p.ty) });
+          addFx('flash', p.tx, p.ty, { r: p.rad, col: '150,190,255', life: .2, max: .2 });
+          burst(p.tx, p.ty, '#c0d8ff', 10, 80);
+          Sound.seed(); p.dead = true;
+        }
+        break;
+      }
+      case 'bead': {
+        const tg = p.target;
+        if (tg && !tg.dead && tg.id === p.tid) {
+          const a = Math.atan2(p.vy, p.vx), want = Math.atan2(tg.y - p.y, tg.x - p.x);
+          let da = want - a; da = Math.atan2(Math.sin(da), Math.cos(da));
+          const na = a + clamp(da, -6 * dt, 6 * dt), sp = Math.hypot(p.vx, p.vy);
+          p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp;
+        }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        shotHits(p, 'ranged', 60);
+        break;
+      }
       case 'fire':
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (state.rnd() < .6) part(p.x + rand(-1, 1), p.y + rand(-1, 1), -p.vx * .1, -p.vy * .1, state.rnd() < .5 ? '#ffb040' : '#ff6020', .22, 1);
@@ -359,6 +453,8 @@ function draw(state,g,sprite){
     sprite(name,0,0,sc,frame,flip?-1:1,.5,white);g.restore();
   }
   function sprRot(name,x,y,a,sc=1){drawNSc(name,0,x,y,a,false,false,sc)}
+  // 金光砖：宽度约为砸击半径的 1.1 倍，大成时压成小山。
+  function brick(f,x,y,mul){if(f.evo)glow(x,y,f.r*.5,'255,200,90');drawNSc('brick',0,x,y,0,false,false,f.r*1.1*S/NS.brick.w*mul)}
   function sprScaled(name,x,y,sc){sprRot(name,x,y,0,sc*8*S/NS[name].w)}
   function rotRect(x,y,a,len,w,col){
     g.save();g.translate(x,y);g.rotate(a);g.fillStyle=col;g.fillRect(0,-w/2,len,w);g.restore();
@@ -392,6 +488,8 @@ function linePx(x0, y0, x1, y1, col) {
       case 'hunter': { const a = Math.atan2(p.vy, p.vx), l = Math.hypot(p.vx, p.vy) || 1; for (let j = 2; j >= 1; j--) { g.globalAlpha = .3 / j; sprRot('knife', x - p.vx / l * 7 * j, y - p.vy / l * 7 * j, a, 1.7); } g.globalAlpha = 1; glow(x, y, 6, '80,230,140'); sprRot('knife', x, y, a, 1.7); break; }
       case 'knife': { const a = Math.atan2(p.vy, p.vx), l = Math.hypot(p.vx, p.vy) || 1; g.globalAlpha = .35; sprRot('knife', x - p.vx / l * 7, y - p.vy / l * 7, a, 1.4); g.globalAlpha = 1; glow(x, y, 4, '80,230,140'); sprRot('knife', x, y, a, 1.4); break; }
       case 'fire': glow(x, y, 7, '255,140,40'); sprRot('fireball', x, y, Math.atan2(p.vy, p.vx)); break;
+      case 'bead': glow(x, y, 5, '255,230,140'); sprRot('bead', x, y, 0); break;
+      case 'seed': if (p.t >= 0) { const f = Math.min(1, p.t / p.dur); discPx(p.ox + (p.tx - p.ox) * f, p.oy + (p.ty - p.oy) * f + 2, 3, 'rgba(0,0,0,.3)'); glow(x, y, 5, '140,180,255'); sprRot('seed', x, y, 0); } break;
     }
   }
   const sl = G.lv.shield;
@@ -433,6 +531,9 @@ function linePx(x0, y0, x1, y1, col) {
       case 'ring': ringPx(f.x, f.y, f.r * (1.15 - k * .5), f.col); break;
       case 'anim': drawNSc(f.ns, Math.min(NS[f.ns].n - 1, ((1 - k) * NS[f.ns].n) | 0), f.x, f.y, 0, false, false, f.sc || 1); break;
       case 'flash': g.globalCompositeOperation = 'lighter'; discPx(f.x, f.y, f.r * (1.1 - k * .3), `rgba(${f.col},${k * .45})`); discPx(f.x, f.y, f.r * .45, `rgba(255,255,255,${k * .5})`); g.globalCompositeOperation = 'source-over'; break;
+      case 'brick': { const fall = f.life / f.max; ringPx(f.x, f.y, f.r, `rgba(255,220,120,${.35 + (1 - k) * .5})`); discPx(f.x, f.y, Math.round(f.r * .35 * (1.3 - k)), 'rgba(0,0,0,.3)'); brick(f, f.x, f.y - fall * (f.evo ? 140 : 90), 1); break; }
+      case 'brickDown': brick(f, f.x, f.y, 1 + (1 - k) * .1); break;
+      case 'bolt': drawNSc('fx_thunder', Math.min(NS.fx_thunder.n - 1, ((1 - k) * NS.fx_thunder.n) | 0), f.x, f.y - 6, 0, false, false, .8); break;
       case 'part':g.fillStyle=f.col;g.fillRect(Math.round(f.x),Math.round(f.y),f.size,f.size);break;
     }
   }
