@@ -50,7 +50,10 @@ function definition(id){
   return {id,code,name:w.name,icon:icons[code],first:w.d[0],up:w.d[1],levels:w.d,
     evo:w.evo,effect:w.evoD,pair:pairs[w.pair],max:5};
 }
-function create(state,damage,emit){
+function create(state,damage,emit,hooks={}){
+  // 五行阵化：阵旗发动后 20 秒或合阵期间。
+  const surge=k=>(state.surge&&(state.surge[k]||0)>state.t)||state.ritual>0;
+  let hitBy=null;
   const G={lv:{},evo:{},wlist:[],extra:0,t:0},P={};
   const enemies={live:[]},shots={live:[]},effects=[],mapped=new WeakMap();
   const NEAR=[],best=[],bestD=[],NS={fx_qingjiao_lash:{w:96},fx_fire_big:true};
@@ -60,6 +63,8 @@ function create(state,damage,emit){
   const calmPhase=()=>state.mode!=='play';
   const Sound={};
   for(const key of ['knife','shield','flag','thread','fire','brickPre','brickHit','seed'])Sound[key]=()=>emit(state,'inherited',key);
+  // 火球·火雨：每次出手，目标周围再从天上落 4 颗小火球，落地留地火。
+  Sound.fire=()=>{emit(state,'inherited','fire');if(surge('fire'))rain()};
   function nearby(x,y,r){
     let n=0;
     for(let i=0;i<enemies.live.length;i++){
@@ -76,6 +81,10 @@ function create(state,damage,emit){
     if(id)e.stamp=id;
     const target=e.source;
     damage(state,target,dmg);
+    // 金蚨子母刃·斩：阵化时子刃命中残血（15% 以下）的普通傀儡直接斩杀。
+    if((hitBy==='knife'||hitBy==='hunter')&&surge('metal')&&!target.boss&&!target.elite&&target.hp>0&&target.hp<target.max*.15){
+      damage(state,target,target.hp+1);addFx('zhan',e.x,e.y-12,{life:.6,max:.6});emit(state,'zhan');
+    }
     if(!target.boss){
       const scale=S/(target.elite?5:target.kind==='guard'?2:1);
       target.kx+=kx*scale;target.ky+=ky*scale;
@@ -84,7 +93,7 @@ function create(state,damage,emit){
     return true;
   }
   function addFx(kind,x,y,o){
-    if(!state.silent||kind==='brick')effects.push({kind,x,y,...o});
+    if(!state.silent||kind==='brick'||kind==='rain')effects.push({kind,x,y,...o});
   }
   function animFx(ns,x,y,life,sc){addFx('anim',x,y,{ns,sc,life,max:life})}
   function ringFx(x,y,r,col,life){addFx('ring',x,y,{r,col,life,max:life})}
@@ -117,10 +126,10 @@ function create(state,damage,emit){
     }
     for(const u of shots.live)if(u.target&&u.target.source.hp<=0)u.target.dead=true;
     for(let i=effects.length-1;i>=0;i--){
-      const f=effects[i];if((f.life-=dt)<=0){if(f.kind==='brick'&&!f.done){land(f);if(state.silent)effects.splice(i,1);continue}effects.splice(i,1);continue}
+      const f=effects[i];if((f.life-=dt)<=0){if(f.kind==='brick'&&!f.done){land(f);if(state.silent)effects.splice(i,1);continue}if(f.kind==='rain')drop(f);effects.splice(i,1);continue}
       if(f.kind==='part'){f.x+=f.vx*dt;f.y+=f.vy*dt}
     }
-    updateWeapons(dt);updateShots(dt);
+    updateWeapons(dt);updateShots(dt);hitBy=null;
     for(let i=shots.live.length-1;i>=0;i--)if(shots.live[i].dead)shots.live.splice(i,1);
   }
   return {step,G,P,shots:shots.live,effects};
@@ -177,7 +186,23 @@ function land(f) {
   addFx('flash', f.x, f.y, { r: f.r, col: '255,220,120', life: .25, max: .25 });
   if (f.evo) ringFx(f.x, f.y, f.r * 1.4, '#fff0b0', .5);
   Sound.brickHit(); animFx('fx_dust', f.x, f.y, .4, f.r / 18);
+  // 金光砖·石柱：阵化时落地处立石柱，挡傀儡和弹幕 4 秒。
+  if (surge('earth') && hooks.pillar) hooks.pillar(f.x * S, f.y * S, f.evo ? 30 : 20, 4);
   f.life = .25; f.max = .25; f.kind = 'brickDown';
+}
+function rain() {
+  const tg = nearestN(1, 150)[0]; if (!tg) return;
+  const i = Math.max(0, (G.lv.fire || 1) - 1), dmg = WSTAT.fire.dmg[i];
+  for (let k = 0; k < 4; k++) {
+    const a = k * TAU / 4 + rand(-.5, .5), r = rand(8, 24);
+    addFx('rain', tg.x + Math.cos(a) * r, tg.y + Math.sin(a) * r, { life: .42 + k * .07, max: .42 + k * .07, dmg });
+  }
+}
+function drop(f) {
+  aoe(f.x, f.y, 10, f.dmg, 40, 'ranged');
+  if (hooks.zone) hooks.zone(f.x * S, f.y * S, 20, 1.6, 4 + .35 * state.level);
+  addFx('rainHit', f.x, f.y, { life: .22, max: .22 }); addFx('flash', f.x, f.y, { r: 10, col: '255,150,50', life: .16, max: .16 });
+  if (state.rnd() < .5) emit(state, 'inherited', 'fire');
 }
 function inView(e) { return Math.abs(e.x - P.x) < VW / 2 && Math.abs(e.y - P.y) < VH / 2; }
 function randomInView() {
@@ -344,6 +369,7 @@ function updateShots(dt) {
   for (const p of shots.live) {
     if (p.dead) continue;
     if ((p.life -= dt) <= 0) { p.dead = true; continue; }
+    hitBy = p.kind;
     switch (p.kind) {
       case 'knife': {
         let tg = p.target;
@@ -534,6 +560,19 @@ function linePx(x0, y0, x1, y1, col) {
       case 'brick': { const fall = f.life / f.max; ringPx(f.x, f.y, f.r, `rgba(255,220,120,${.35 + (1 - k) * .5})`); discPx(f.x, f.y, Math.round(f.r * .35 * (1.3 - k)), 'rgba(0,0,0,.3)'); brick(f, f.x, f.y - fall * (f.evo ? 140 : 90), 1); break; }
       case 'brickDown': brick(f, f.x, f.y, 1 + (1 - k) * .1); break;
       case 'bolt': drawNSc('fx_thunder', Math.min(NS.fx_thunder.n - 1, ((1 - k) * NS.fx_thunder.n) | 0), f.x, f.y - 6, 0, false, false, .8); break;
+      case 'rain': {
+        // 天降火球：Codex 的 fire_rain 帧到位前，用 fireball 加火尾顶替。
+        const q = 1 - k, h = (1 - q) * 70;
+        if (NS.fire_rain) drawNSc('fire_rain', Math.min(3, (q * 4) | 0), f.x, f.y - 64 * .42 / S, 0, false, false, 1);
+        else { for (let j = 3; j >= 1; j--) { g.globalAlpha = .25 / j; sprRot('fireball', f.x, f.y - h - j * 6, Math.PI / 2, .9); } g.globalAlpha = 1; glow(f.x, f.y - h, 6, '255,140,40'); sprRot('fireball', f.x, f.y - h, Math.PI / 2, .9); }
+        discPx(f.x, f.y, Math.round(2 + q * 3), 'rgba(0,0,0,.25)'); break;
+      }
+      case 'zhan': {
+        if (NS.zhan) { drawNSc('zhan', Math.min(3, ((1 - k) * 4) | 0), f.x, f.y - (1 - k) * 4, 0, false, false, 1); break; }
+        g.save(); g.globalAlpha = Math.min(1, k * 2); g.font = 'bold 15px "KaiTi","STKaiti",serif'; g.textAlign = 'center';
+        g.fillStyle = '#5a3300'; g.fillText('斩', f.x + .7, f.y - (1 - k) * 6 + .7); g.fillStyle = '#ffd860'; g.fillText('斩', f.x, f.y - (1 - k) * 6); g.restore(); break;
+      }
+      case 'rainHit': if (NS.fire_rain) drawNSc('fire_rain', k > .5 ? 4 : 5, f.x, f.y - 64 * .42 / S, 0, false, false, 1); break;
       case 'part':g.fillStyle=f.col;g.fillRect(Math.round(f.x),Math.round(f.y),f.size,f.size);break;
     }
   }

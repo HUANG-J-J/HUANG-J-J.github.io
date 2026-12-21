@@ -118,11 +118,17 @@ function slotEl(id,lv,cls){
   return d;
 }
 function refreshSlots(){
+  surgeKey='';
   const bw=$('#slotsW'),bp=$('#slotsP');bw.textContent='';bp.textContent='';
   for(const id of g.slots)bw.append(slotEl(id,g.ranks[id],g.evolved[id]?'evo':''));
   for(const id of g.passives)bp.append(slotEl(id,g.ranks[id],'passive'));
 }
+let surgeKey='';
 function hud(){
+  // 五行阵化：武器栏描该行颜色的边。
+  const sk=g.slots.map(i=>QZ.surging(g,i)?1:0).join('');
+  if(sk!==surgeKey){surgeKey=sk;[...$('#slotsW').children].forEach((el,k)=>{const id=g.slots[k],on=QZ.surging(g,id);
+    el.classList.toggle('surge',on);if(on)el.style.setProperty('--el',QZ.elements.find(e=>e.id===art[id].el).color)})}
   $('#xpfill').style.width=Math.min(100,g.xp/g.need*100).toFixed(1)+'%';
   set('#realm','筑基初期 · '+g.level+' 级');set('#clock',clock(g.t));set('#kills','斩 '+g.kills);
   set('#streak',g.streak>=20&&g.streakUntil>=g.t?'连斩 ×'+g.streak:'');
@@ -282,6 +288,8 @@ function events(){
       case 'cast':[Sound.slash,Sound.knife,Sound.brickHit,Sound.flag,Sound.ring,Sound.thread,Sound.fire][a]();break;
       case 'hurt':Sound.hurt();break;
       case 'dead':Sound.heart();break;
+      case 'surge':{const w=g.slots.find(i=>art[i].el===a.id);if(w!=null)think('surge_'+a.id,{metal:'金旗一亮，子刃也锋利了，残敌一斩即断。',fire:'火旗一亮，火球竟引来天火。',earth:'土旗一亮，金砖落地便生石柱。'}[a.id]);break}
+      case 'zhan':Sound.knife();break;
       case 'doom':Sound.slam();Sound.heart();hitstop=.22;g.lastThought=-99;think('doom','……难道今日便要葬身于此？');break;
       case 'pulse':Sound.giant();break;
       case 'eye':Sound.ring();break;

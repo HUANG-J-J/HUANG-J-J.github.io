@@ -46,6 +46,9 @@ const QZ = (() => {
     return {id,name,icon,first,up,evo,effect,max:id===shared.pairs.beads?2:5,pair:pair==null?null:pair+8,off:[9,12,15].includes(id)};
   });
   const healId=arts.length,isW=id=>arts[id]?.evo!=null;
+  // 五行阵化（12.20，见 WUXING_PLAN.md）：阵旗发动后 20 秒内，同属性武器出招变形；合阵期间全部阵化。先做三件。
+  arts[1].el='metal';arts[6].el='fire';arts[18].el='earth';
+  const surging=(g,id)=>{const el=arts[id]?.el;return !!el&&((g.surge[el]||0)>g.t||g.ritual>0)};
   const kinds = {
     beast: [14,35,10,7,1], swift:[10,53,8,6,1], archer:[28,29,10,9,2],
     bomb:[17,43,9,15,2], guard:[92,26,14,14,3], elite:[390,32,18,18,10],
@@ -63,11 +66,14 @@ const QZ = (() => {
       kills:0,level:1,xp:0,need:xpCost(1),ranks:Array(arts.length).fill(0),evolved:Array(arts.length).fill(false),
       slots:[0],passives:[],cd:Array(arts.length).fill(.3),eyes:elements.map(e=>({...e,ready:0,used:0,lit:false,broken:false,shell:100,pressed:-9})),
       enemies:[],shots:[],zones:[],drops:[],fx:[],events:[],choices:[],viewW:390,viewH:844,enemyId:0,numberCount:0,
-      spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,streak:0,streakUntil:0,
+      spawnIn:.3,eliteAt:40,eliteN:0,eliteKills:0,reinforceAt:0,links:[],hazards:[],aura:null,linkUntil:0,chainCount:0,ward:0,wardUntil:0,haste:0,packAt:35,packN:0,down:0,ritual:0,combos:0,barrier:null,surge:{},pillars:[],streak:0,streakUntil:0,
       boss:null,bossDamage:0,firstEvo:null,death:null,guards:0,mercy:0,aim:0,pending:0,
       siege:null,siegeAt:52,sieges:0,saved:0,brokeAt:-99};
     g.ranks[0]=1;
-    g.inherited=shared.create(g,hit,event);
+    g.inherited=shared.create(g,hit,event,{
+      zone:(x,y,r,life,damage)=>zone(g,'fire',{x,y},r,life,damage),
+      pillar:(x,y,r,life)=>{g.pillars.push({x,y,r,until:g.t+life,max:life});if(g.pillars.length>4)g.pillars.shift();fx(g,'pillar',{x,y},.46,{r:r+8})}
+    });
     for(let i=0;i<5;i++) spawn(g,'beast',i*TAU/5+.3,109+i*18);
     return g;
   }
@@ -286,7 +292,7 @@ const QZ = (() => {
     const crit=g.rnd()<.06+g.ranks[10]*.08;
     const exposed=e.boss&&e.openUntil>g.t;
     const factor=e.boss?(exposed?2.15:d2(e,g.p)<103*103?1.12:.68):1;
-    const dmg=Math.min(e.hp,Math.round(n*(crit?2:1)*factor));
+    const dmg=Math.min(Math.ceil(e.hp),Math.round(n*(crit?2:1)*factor)); // 地火等小数伤害会留下小数血，飘字要整数
     e.hp-=dmg;
     if(!e.boss||!(e.flashAfter>g.t)){e.flash=e.boss?.045:.075;e.flashAfter=g.t+.24}
     if(e.boss)g.bossDamage+=dmg;
@@ -445,7 +451,7 @@ const QZ = (() => {
         if(!s.high&&!s.sky&&(valley.level(s)||valley.face[valley.cell(s.x,s.y)])){
           s.life=0;fx(g,'burst',s,.16,{r:5});continue;
         }
-        if(g.barrier&&d2(s,g.barrier)<g.barrier.r**2){
+        if(g.barrier&&d2(s,g.barrier)<g.barrier.r**2||g.pillars.some(q=>d2(s,q)<q.r**2)){
           s.life=0;fx(g,'burst',s,.2,{r:5,color:'#ffce74'});continue;
         }
         if(d2(g.p,s)<(s.r+7)**2){hurt(g,s.damage,'shot');s.life=0}
@@ -698,10 +704,12 @@ const QZ = (() => {
       if(g.ritual===0){aoe(g,{x:0,y:0},field+128,22+g.potency*100,7);event(g,'pulse');fx(g,'union',p,.85,{r:175})}
     }
     if(g.barrier&&g.barrier.until<=t){aoe(g,g.barrier,89,38,6);g.barrier=null}
+    for(let i=g.pillars.length-1;i>=0;i--)if(g.pillars[i].until<=t){fx(g,'burst',g.pillars[i],.3,{r:g.pillars[i].r,color:'#d9b27a'});g.pillars.splice(i,1)}
     for(const e of g.eyes){
       if(e.broken||e.ready>t||d2(e,p)>25*25)continue;
       const power=clamp(e.used*.34+(t/350)*.63+(e.saved||0)*.2,0,1);
       e.ready=t+43;e.used++;e.lit=!g.down;e.litUntil=t+25;join(g,e,power);
+      g.surge[e.id]=t+20;if(g.slots.some(i=>arts[i].el===e.id))event(g,'surge',e);
       fx(g,'element',e,.85,{key:e.id,r:e.id==='wood'||e.id==='water'?132+power*76:110});
       event(g,'eye',e);
       switch(e.id){
@@ -865,6 +873,7 @@ const QZ = (() => {
       const q=point(g.barrier,angle(g.barrier,e),e.r+g.barrier.r);
       e.x=q.x;e.y=q.y;
     }
+    if(!e.boss)for(const q of g.pillars)if(d2(e,q)<(e.r+q.r)**2){const o=point(q,angle(q,e),e.r+q.r);e.x=o.x;e.y=o.y}
     center(e,field-e.r);
     if(d<e.r+6&&k!=='bomb'&&(e.boss||k==='kite'||valley.clear(e.x,e.y,p.x,p.y)))hurt(g,e.power,k);
   }
@@ -950,8 +959,8 @@ const QZ = (() => {
   // 结局清场独立处理，不触发伤害、经验、装备与击杀奖励。
   function strike(g){
     if(g.mode!=='outro'||g.struck)return;
-    g.struck=true;g.inherited=null;g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
+    g.struck=true;g.inherited=null;g.pillars=[];g.hazards=[];g.links=[];g.aura=null;g.numberCount=0;g.boss.hp=0;g.shots=[];g.zones=[];g.enemies=[];g.fx=[];g.drops=[];
   }
-  return {valley,healId,weapon:isW,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,frenzyBy,ritualFrom,breach};
+  return {valley,healId,weapon:isW,surging,shieldRadius,sector,strike,xpCost,newGame,tick,choose,canEvolve,field,dt,radius,arts,kinds,elements,end,bossAt,frenzyBy,ritualFrom,breach};
 })();
 if(typeof module!=='undefined')module.exports=QZ;

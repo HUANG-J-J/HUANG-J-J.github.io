@@ -410,6 +410,13 @@ const View=(()=>{
       sprite(o.bag?'bag':o.pill?'pill':o.xp<3?'gem1':o.xp<6?'gem2':'gem3',o.x,o.y+sin(t*4+o.x)*1.2,o.bag?1.36:1);
     }
     power.field(g);
+    // 金光砖·石柱（五行阵化）：落地时从地里升起，最后半秒下沉淡出。
+    for(const q of g.pillars){
+      const left=q.until-t,up=Math.min(1,(q.max-left)/.18),fade=Math.min(1,left/.5);
+      ctx.globalAlpha=fade;disk(q.x,q.y+q.r*.35,q.r*1.05,'#04100fb0',q.r*.4);
+      glow(q.x,q.y-q.r*.4,q.r*1.6,'#ffd27a5a');
+      sprite('column_broken',q.x,q.y+q.r*.55,q.r/11*(.4+.6*up),0,1,1);ctx.globalAlpha=1;
+    }
     const visible=g.enemies.filter(e=>e.hp>0&&Math.abs(e.x-cx)<worldW*.5+65&&Math.abs(e.y-cy)<worldH*.5+100).sort((a,b)=>a.y-b.y);
     for(const e of visible)puppet(e,t);
     power.action(g);hero(p,t);

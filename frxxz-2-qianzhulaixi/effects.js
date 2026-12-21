@@ -258,6 +258,7 @@ function combatArt(ctx,base,glow,line,ring,disk,label,reduce){
     paths(g);
     if(g.ritual>0)frame('union',g.p.x,g.p.y,118,(g.t*1.2)%1,g.t*.3,.45);
     for(const z of g.zones)zones(z,g.t);
+    for(const q of g.pillars)frame('earth',q.x,q.y,3.2*q.r,.61,0,.8*clamp((q.until-g.t)*2));
     if(g.barrier){
       const b=g.barrier;frame('earth',b.x,b.y,2.44*b.r,.61,0,clamp((b.until-g.t)*2));
     }
