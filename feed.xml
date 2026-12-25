@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>JJBond</title><link>https://jjbond.space/</link><description>一个人的 AI 工作室</description><language>zh-CN</language>
+<item><title>休斯顿，我们有麻烦了</title><link>https://jjbond.space/posts/de-sitter/</link><guid>https://jjbond.space/posts/de-sitter/</guid><pubDate>Tue, 22 Dec 2026 00:00:00 +0000</pubDate><description>八年前，一位理论物理学家发表论文，质疑某种宇宙是否可能存在。 八年后，OpenAI 的 AI 给出了一个可能的反例。 而这位物理学家本人转发了这篇论文，只留下一句话：</description></item>
+<item><title>GPT 不认识「北京赛车群」</title><link>https://jjbond.space/posts/glitch-token/</link><guid>https://jjbond.space/posts/glitch-token/</guid><pubDate>Mon, 21 Dec 2026 00:00:00 +0000</pubDate><description>我发现了 GPT 的一个诡异 Bug。 为了验证这个 Bug，我让 GPT 开几个子智能体做实验。 结果它在给子智能体发送实验题目的时候，自己就先写错了7次……</description></item>
+<item><title>Gemini 的元素周期表</title><link>https://jjbond.space/posts/gemini-elements/</link><guid>https://jjbond.space/posts/gemini-elements/</guid><pubDate>Sat, 19 Dec 2026 00:00:00 +0000</pubDate><description>我好像发现谷歌给 Gemini 模型命名的规律了😱 结合元素周期表和元素本身的含义，大胆预测一下谷歌接下来最值得期待的三款模型。 为什么这么猜？</description></item>
+<item><title>一个正方形看 SADL</title><link>https://jjbond.space/posts/sadl-square/</link><guid>https://jjbond.space/posts/sadl-square/</guid><pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate><description>扒了一下那个宣称「彻底解决 JEPA，LLM 走错了路」的浙大博一学生的论文。 结果发现，仅仅使用一个正方形，就能指出他论文里的两个问题。🙀 简单解释一下什么叫表征坍缩。</description></item>
+<item><title>让 AI 自己去读手表</title><link>https://jjbond.space/posts/watch-mcp/</link><guid>https://jjbond.space/posts/watch-mcp/</guid><pubDate>Mon, 23 Nov 2026 00:00:00 +0000</pubDate><description>不想每天跟 AI 报作息，干脆让它自己去读手表。 我拿 Grok Bot 当私人管家：催睡觉、叫起床、记吃了啥。最烦的是作息得我每天手动报，报了几天就懒了。 后来给它接了手表的 MCP（可以理解成给 AI 装插件），睡眠</description></item>
+</channel></rss>

@@ -7,13 +7,21 @@
 <meta name="description" content="JJBond：AI 观察者，独立开发者，AI 艺术家。一个人的 AI 工作室。A one-person AI studio.">
 <meta property="og:title" content="JJBond">
 <meta property="og:description" content="一个人的 AI 工作室：拆解前沿，制造作品。A one-person AI studio.">
-<meta property="og:image" content="https://jjbond.space/assets/img/pelican.jpg">
+<meta property="og:image" content="https://jjbond.space/assets/og.jpg">
+<meta property="og:url" content="https://jjbond.space/">
+<meta property="og:site_name" content="JJBond">
+<link rel="canonical" href="https://jjbond.space/">
+<meta name="theme-color" content="#ECEDEE" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icon-180.png">
+<link rel="alternate" type="application/rss+xml" title="JJBond" href="/feed.xml">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@JJBondBuilds">
 <script>try{if(localStorage.getItem('lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
 <link rel="preload" href="assets/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=202612140421">
+<link rel="stylesheet" href="assets/site.css?v=202612250330">
 <style>
 /* ---------- 首屏 ---------- */
 .hero{padding-block:clamp(56px,11vh,128px) 0;display:flex;flex-direction:column;gap:clamp(40px,7vh,72px)}
@@ -35,6 +43,7 @@
 /* ---------- 游戏 ---------- */
 .btn{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:11px 22px;border-radius:999px}
 .btn:hover{color:#fff;filter:brightness(1.06)}
+.btn:active{scale:.96}
 
 /* ---------- MV ---------- */
 .sub-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px 20px;flex-wrap:wrap;margin-top:40px}
@@ -72,7 +81,7 @@
 [data-tilt]{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .4s cubic-bezier(.2,.7,.2,1);will-change:transform}
 [data-tilt].tilting{transition:transform .08s linear}
 
-dialog{border:0;padding:0;background:#000;border-radius:12px;width:min(1100px,94vw);max-width:none;overflow:hidden}
+dialog{overscroll-behavior:contain;border:0;padding:0;background:#000;border-radius:12px;width:min(1100px,94vw);max-width:none;overflow:hidden}
 dialog::backdrop{background:rgba(6,6,8,.85)}
 dialog video{width:100%;height:auto;aspect-ratio:16/9;background:#000}
 dialog .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;background:#141416;color:#EEE;font-size:14px}
@@ -100,8 +109,6 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
 .about dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 16px;font-family:var(--mono);font-size:14.5px;align-content:start;align-items:center}
 .about dt{color:var(--muted);display:grid;place-items:center;width:18px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-:root{--mono:"JetBrains Mono","Cascadia Mono","SF Mono",Consolas,"Liberation Mono",var(--sans)}
-.foot{font-family:var(--mono);font-size:12.5px;align-items:center}
 
 .about dd{margin:0}
 
@@ -116,14 +123,16 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
 </style>
 </head>
 <body>
+<a class="skip" href="#main"><span class="zh-only">跳到正文</span><span class="en-only">Skip to content</span></a>
 <div class="fx" aria-hidden="true"></div>
 <nav class="spy" aria-label="页面位置 Sections">
-  <a href="#top" aria-label="首页 Top"></a><a href="#work" aria-label="作品 Work"></a><a href="#research" aria-label="研究 Research"></a><a href="#about" aria-label="关于 About"></a>
+  <a href="#top" aria-label="首页 Top"></a><a href="#posts" aria-label="文章 Writing"></a><a href="#work" aria-label="作品 Work"></a><a href="#research" aria-label="研究 Research"></a><a href="#about" aria-label="关于 About"></a>
 </nav>
 <div class="wrap">
   <header class="top">
-    <a class="mark" href="./">JJBond</a>
+    <a class="mark" href="./" translate="no">JJBond</a>
     <nav aria-label="主导航 Main">
+      <a href="#posts"><span class="zh-only">文章</span><span class="en-only">Writing</span></a>
       <a href="#work"><span class="zh-only">作品</span><span class="en-only">Work</span></a>
       <a href="#research"><span class="zh-only">研究</span><span class="en-only">Research</span></a>
       <a href="#about"><span class="zh-only">关于</span><span class="en-only">About</span></a>
@@ -133,7 +142,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
     </nav>
   </header>
 
-  <main>
+  <main id="main">
   <section class="hero" id="top">
     <div class="poem">
       <h1 class="state">
@@ -144,9 +153,9 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
     </div>
     <p class="lede"><span class="zh-only">JJBond，一个人的 AI 工作室：拆解前沿，制造作品。</span><span class="en-only">JJBond, a one-person AI studio. Decoding the frontier, shipping the work.</span></p>
     <div class="roles">
-      <a class="role" href="https://x.com/JJBondBuilds">
+      <a class="role" href="#posts">
         <b><span class="zh-only">AI 观察者</span><span class="en-only">AI watcher</span></b>
-        <em>@JJBondBuilds</em>
+        <em><span class="zh-only">文章</span><span class="en-only">Writing</span></em>
       </a>
       <a class="role" href="#games">
         <b><span class="zh-only">独立开发者</span><span class="en-only">Indie developer</span></b>
@@ -159,6 +168,19 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
     </div>
   </section>
 
+  <section class="sec" id="posts">
+    <div class="sec-h"><h2><span class="zh-only">文章</span><span class="en-only">Writing</span></h2></div>
+    <ul class="posts">
+      <!-- posts -->
+      <li><a href="/posts/de-sitter/"><time datetime="2026-12-22">2026.12.22</time><span class="t" style="view-transition-name:p-de-sitter"><span class="zh-only">休斯顿，我们有麻烦了</span><span class="en-only">Houston, we have a problem</span></span></a></li>
+      <li><a href="/posts/glitch-token/"><time datetime="2026-12-21">2026.12.21</time><span class="t" style="view-transition-name:p-glitch-token"><span class="zh-only">GPT 不认识「北京赛车群」</span><span class="en-only">Five characters GPT cannot repeat</span></span></a></li>
+      <li><a href="/posts/gemini-elements/"><time datetime="2026-12-19">2026.12.19</time><span class="t" style="view-transition-name:p-gemini-elements"><span class="zh-only">Gemini 的元素周期表</span><span class="en-only">The periodic table of Gemini</span></span></a></li>
+      <li><a href="/posts/sadl-square/"><time datetime="2026-12-16">2026.12.16</time><span class="t" style="view-transition-name:p-sadl-square"><span class="zh-only">一个正方形看 SADL</span><span class="en-only">One square against SADL</span></span></a></li>
+      <li><a href="/posts/watch-mcp/"><time datetime="2026-11-23">2026.11.23</time><span class="t" style="view-transition-name:p-watch-mcp"><span class="zh-only">让 AI 自己去读手表</span><span class="en-only">Let the AI read my watch</span></span></a></li>
+      <!-- /posts -->
+    </ul>
+  </section>
+
   <section class="sec" id="work">
     <div class="sec-h"><h2><span class="zh-only">作品</span><span class="en-only">Work</span></h2></div>
 
@@ -167,12 +189,12 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
       <div class="deck-col">
       <div class="deck" data-tilt aria-roledescription="carousel" aria-label="游戏 Games">
         <div class="dots" role="tablist" aria-label="选择游戏 Choose a game"></div>
-        <button class="card" type="button" data-href="frxxz-1-xuesejindi/" data-name="血色禁地" data-sub="凡人修仙传 · 同人" data-sub-en="A Record of a Mortal's Journey to Immortality · fan game"><img src="assets/img/xuese.jpg" alt="血色禁地游戏标题画面：像素风的韩立站在血月下的山野" width="1200" height="675"></button>
-        <button class="card" type="button" data-href="pelican-fish-round/" data-name="鹈鹕外卖" data-name-en="Pelican Fish Round" data-sub="Pelican Fish Round" data-sub-en="鹈鹕外卖"><img src="assets/img/fish.jpg" alt="鹈鹕外卖游戏画面：鹈鹕骑车沿海边街道送鱼" width="1200" height="576"></button>
-        <button class="card" type="button" data-href="pelican-pedal-dash/" data-name="鹈鹕飞骑 3D" data-name-en="Pelican Pedal Dash" data-sub="Pelican Pedal Dash" data-sub-en="鹈鹕飞骑 3D"><img src="assets/img/pelican.jpg" alt="鹈鹕飞骑 3D 游戏画面：戴头盔的鹈鹕在海港栈道上骑自行车" width="1200" height="576"></button>
+        <button class="card" type="button" data-href="frxxz-1-xuesejindi/" data-name="血色禁地" data-sub="凡人修仙传 · 同人" data-sub-en="A Record of a Mortal's Journey to Immortality · fan game"><img src="assets/img/xuese.jpg" alt="血色禁地游戏标题画面：像素风的韩立站在血月下的山野" width="1200" height="675" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-href="pelican-fish-round/" data-name="鹈鹕外卖" data-name-en="Pelican Fish Round" data-sub="Pelican Fish Round" data-sub-en="鹈鹕外卖"><img src="assets/img/fish.jpg" alt="鹈鹕外卖游戏画面：鹈鹕骑车沿海边街道送鱼" width="1200" height="576" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-href="pelican-pedal-dash/" data-name="鹈鹕飞骑 3D" data-name-en="Pelican Pedal Dash" data-sub="Pelican Pedal Dash" data-sub-en="鹈鹕飞骑 3D"><img src="assets/img/pelican.jpg" alt="鹈鹕飞骑 3D 游戏画面：戴头盔的鹈鹕在海港栈道上骑自行车" width="1200" height="576" loading="lazy" decoding="async"></button>
       </div>
       </div>
-      <div class="deck-info" aria-live="polite">
+      <div class="deck-info" aria-live="off">
         <div class="count"><b class="d-idx">01</b><span>/ 03</span></div>
         <h4 class="d-name">血色禁地</h4>
         <p class="d-sub">凡人修仙传 · 同人</p>
@@ -185,14 +207,14 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
       <div class="deck-col">
       <div class="deck" data-tilt aria-roledescription="carousel" aria-label="MV">
         <div class="dots" role="tablist" aria-label="选择 MV Choose a video"></div>
-        <button class="card" type="button" data-src="assets/video/bohemian.mp4" data-name="Bohemian Rhapsody" data-sub="Queen"><img src="assets/video/bohemian.jpg" alt="Bohemian Rhapsody MV"></button>
-        <button class="card" type="button" data-src="assets/video/shentan.mp4" data-name="神探" data-sub="丁世光"><img src="assets/video/shentan.jpg" alt="神探 MV"></button>
-        <button class="card" type="button" data-src="assets/video/cai.mp4" data-name="猜" data-sub="韦礼安"><img src="assets/video/cai.jpg" alt="猜 MV"></button>
-        <button class="card" type="button" data-src="assets/video/dongbu.mp4" data-name="懂不？" data-sub="艾志恒 Asen"><img src="assets/video/dongbu.jpg" alt="懂不 MV"></button>
-        <button class="card" type="button" data-src="assets/video/qichong.mp4" data-name="七重人格" data-sub="华晨宇" data-wip="1"><img src="assets/video/qichong.jpg" alt="七重人格 MV"></button>
+        <button class="card" type="button" data-src="assets/video/bohemian.mp4" data-name="Bohemian Rhapsody" data-sub="Queen"><img src="assets/video/bohemian.jpg" alt="Bohemian Rhapsody MV" width="960" height="540" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/shentan.mp4" data-name="神探" data-sub="丁世光"><img src="assets/video/shentan.jpg" alt="神探 MV" width="960" height="540" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/cai.mp4" data-name="猜" data-sub="韦礼安"><img src="assets/video/cai.jpg" alt="猜 MV" width="960" height="540" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/dongbu.mp4" data-name="懂不？" data-sub="艾志恒 Asen"><img src="assets/video/dongbu.jpg" alt="懂不 MV" width="960" height="540" loading="lazy" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/qichong.mp4" data-name="七重人格" data-sub="华晨宇" data-wip="1"><img src="assets/video/qichong.jpg" alt="七重人格 MV" width="960" height="540" loading="lazy" decoding="async"></button>
       </div>
       </div>
-      <div class="deck-info" aria-live="polite">
+      <div class="deck-info" aria-live="off">
         <div class="count"><b class="d-idx">01</b><span>/ 05</span></div>
         <h4 class="d-name">Bohemian Rhapsody</h4>
         <p class="d-sub">Queen</p>
@@ -204,16 +226,16 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
       <div class="deck-col">
       <div class="deck" data-tilt aria-roledescription="carousel" aria-label="短片 Shorts">
         <div class="dots" role="tablist" aria-label="选择短片 Choose a short"></div>
-        <button class="card" type="button" data-src="assets/video/s-breakline.mp4" data-full="assets/video/s-breakline-full.mp4" data-name="断轨" data-name-en="Breakline" data-sub="蜘蛛侠：平行宇宙 · 同人" data-sub-en="Spider-Verse · fan tribute"><img src="assets/video/s-breakline.jpg" alt="迈尔斯贴在冲向断轨的列车车头上射出蛛丝" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-astra.mp4" data-full="assets/video/s-astra-full.mp4" data-name="AGI 黎明" data-name-en="The Dawn of AGI" data-sub="GPT-6.3 Astra · 概念短片" data-sub-en="GPT-6.3 Astra · concept film"><img src="assets/video/s-astra.jpg" alt="一个人站在悬浮的光环下" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-world.mp4" data-full="assets/video/s-world-full.mp4" data-name="鹈鹕环游世界" data-name-en="Pelican: Around the World" data-sub="Pelican: Around the World" data-sub-en="鹈鹕环游世界"><img src="assets/video/s-world.jpg" alt="鹈鹕在威尼斯划贡多拉" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-ages.mp4" data-full="assets/video/s-ages-full.mp4" data-name="鹈鹕穿越五千年" data-name-en="Pelican: Through the Ages" data-sub="Pelican: Through the Ages" data-sub-en="鹈鹕穿越五千年"><img src="assets/video/s-ages.jpg" alt="鹈鹕骑着蒸汽摩托穿过工业时代的街道" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-sea.mp4" data-full="assets/video/s-sea-full.mp4" data-name="瓶中沧海" data-name-en="The Sea Within" data-sub="The Sea Within" data-sub-en="瓶中沧海"><img src="assets/video/s-sea.jpg" alt="玻璃瓶里的体素海洋、帆船和灯塔" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-thread.mp4" data-full="assets/video/s-thread-full.mp4" data-name="最后一根线" data-name-en="The Last Thread" data-sub="The Last Thread" data-sub-en="最后一根线"><img src="assets/video/s-thread.jpg" alt="毛绒海盗船在布料海浪上遇到巨大的毛绒章鱼" loading="lazy"></button>
-        <button class="card" type="button" data-src="assets/video/s-12306.mp4" data-full="assets/video/s-12306-full.mp4" data-name="12306 真有那么牛吗？" data-name-en="Is 12306 Really That Good?" data-sub="Is 12306 Really That Good?" data-sub-en="12306 真有那么牛吗？"><img src="assets/video/s-12306.jpg" alt="像素小克站在一排座位卖法的连线弧线前" loading="lazy"></button>
+        <button class="card" type="button" data-src="assets/video/s-breakline.mp4" data-full="assets/video/s-breakline-full.mp4" data-name="断轨" data-name-en="Breakline" data-sub="蜘蛛侠：平行宇宙 · 同人" data-sub-en="Spider-Verse · fan tribute"><img src="assets/video/s-breakline.jpg" alt="迈尔斯贴在冲向断轨的列车车头上射出蛛丝" loading="lazy" width="960" height="540" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-astra.mp4" data-full="assets/video/s-astra-full.mp4" data-name="AGI 黎明" data-name-en="The Dawn of AGI" data-sub="GPT-6.3 Astra · 概念短片" data-sub-en="GPT-6.3 Astra · concept film"><img src="assets/video/s-astra.jpg" alt="一个人站在悬浮的光环下" loading="lazy" width="960" height="406" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-world.mp4" data-full="assets/video/s-world-full.mp4" data-name="鹈鹕环游世界" data-name-en="Pelican: Around the World" data-sub="Pelican: Around the World" data-sub-en="鹈鹕环游世界"><img src="assets/video/s-world.jpg" alt="鹈鹕在威尼斯划贡多拉" loading="lazy" width="960" height="540" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-ages.mp4" data-full="assets/video/s-ages-full.mp4" data-name="鹈鹕穿越五千年" data-name-en="Pelican: Through the Ages" data-sub="Pelican: Through the Ages" data-sub-en="鹈鹕穿越五千年"><img src="assets/video/s-ages.jpg" alt="鹈鹕骑着蒸汽摩托穿过工业时代的街道" loading="lazy" width="960" height="540" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-sea.mp4" data-full="assets/video/s-sea-full.mp4" data-name="瓶中沧海" data-name-en="The Sea Within" data-sub="The Sea Within" data-sub-en="瓶中沧海"><img src="assets/video/s-sea.jpg" alt="玻璃瓶里的体素海洋、帆船和灯塔" loading="lazy" width="960" height="540" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-thread.mp4" data-full="assets/video/s-thread-full.mp4" data-name="最后一根线" data-name-en="The Last Thread" data-sub="The Last Thread" data-sub-en="最后一根线"><img src="assets/video/s-thread.jpg" alt="毛绒海盗船在布料海浪上遇到巨大的毛绒章鱼" loading="lazy" width="960" height="540" decoding="async"></button>
+        <button class="card" type="button" data-src="assets/video/s-12306.mp4" data-full="assets/video/s-12306-full.mp4" data-name="12306 真有那么牛吗？" data-name-en="Is 12306 Really That Good?" data-sub="Is 12306 Really That Good?" data-sub-en="12306 真有那么牛吗？"><img src="assets/video/s-12306.jpg" alt="像素小克站在一排座位卖法的连线弧线前" loading="lazy" width="960" height="540" decoding="async"></button>
       </div>
       </div>
-      <div class="deck-info" aria-live="polite">
+      <div class="deck-info" aria-live="off">
         <div class="count"><b class="d-idx">01</b><span>/ 07</span></div>
         <h4 class="d-name">断轨</h4>
         <p class="d-sub">蜘蛛侠：平行宇宙 · 同人</p>
@@ -228,8 +250,8 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
         <h3 class="ptitle">FedAPF<small><span class="zh-only">个性化联邦学习：让每个样本自己决定，信全局还是信本地</span><span class="en-only">Personalized federated learning: each sample decides whether to trust global or local knowledge</span></small></h3>
         <span class="status"><span class="zh-only">期刊审稿中</span><span class="en-only">Under journal review</span></span>
       </div>
-      <div class="stage" id="stage">
-        <div class="fallback" id="fallback"><span class="zh-only">3D 结构图加载中</span><span class="en-only">Loading the 3D diagram</span></div>
+      <div class="stage" id="stage" data-src="assets/research3d.js?v=202612250330">
+        <div class="fallback" id="fallback"><span class="zh-only">3D 结构图加载中…</span><span class="en-only">Loading the 3D diagram…</span></div>
         <div class="lbl" data-k="out"><b>p(y | x)</b></div>
         <div class="lbl" data-k="gate"><b><span class="zh-only">门控 λ</span><span class="en-only">Gate λ</span></b></div>
         <div class="lbl left" data-k="glob"><b><span class="zh-only">全局分支</span><span class="en-only">Global branch</span></b></div>
@@ -265,7 +287,6 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
   <div class="bar"><span id="ptitle"></span><button type="button" id="pclose"><span class="zh-only">关闭</span><span class="en-only">Close</span></button></div>
 </dialog>
 
-<script src="assets/home.js?v=202612140421"></script>
-<script type="module" src="assets/research3d.js?v=202612140421"></script>
+<script src="assets/home.js?v=202612250330"></script>
 </body>
 </html>

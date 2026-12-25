@@ -10,7 +10,7 @@ from pathlib import Path
 from fontTools import subset
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ["index.html", "assets/home.js", "assets/research3d.js"]
+PAGES = ["index.html", "404.html", "assets/home.js", "assets/research3d.js"]
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
 EXTRA = "，。、：；？！“”‘’（）《》—…·▶←→×＊％"
 

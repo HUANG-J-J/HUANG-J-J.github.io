@@ -161,6 +161,7 @@ function initDeck(root) {
     dotsBox.appendChild(b);
     return b;
   });
+  const infoEl = q('.deck-info');
   let bar = dots[0].firstElementChild;
   const AUTO = 6500;
 
@@ -225,14 +226,15 @@ function initDeck(root) {
     syncVideo();
     restart();
   }
-  function go(d) { cur = (cur + d + n) % n; layout(); }
+  // 手动切换才让读屏播报；自动轮播保持安静
+  function go(d, auto) { infoEl.setAttribute('aria-live', auto ? 'off' : 'polite'); cur = (cur + d + n) % n; layout(); }
   function restart() {
     clearTimeout(timer);
     bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)';
     if (reduce || !visible || hover || dialogOpen) return;
     bar.getBoundingClientRect();
     bar.style.transition = `transform ${AUTO}ms linear`; bar.style.transform = 'scaleX(1)';
-    timer = setTimeout(() => go(1), AUTO);
+    timer = setTimeout(() => go(1, true), AUTO);
   }
 
   // 点最前那张：游戏直接打开，MV 弹出播放
@@ -280,3 +282,15 @@ function initDeck(root) {
   layout(false);
 }
 document.querySelectorAll('.mv').forEach(initDeck);
+
+/* ================= 研究区 3D：快滚到时才加载（three.js 约 670 KB） ================= */
+(function () {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  const io = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting)) return;
+    io.disconnect();
+    import(new URL(stage.dataset.src, document.baseURI).href);
+  }, { rootMargin: '900px 0px' });
+  io.observe(stage);
+})();
