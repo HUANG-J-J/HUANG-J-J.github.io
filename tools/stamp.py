@@ -11,6 +11,6 @@ v = time.strftime("%Y%m%d%H%M")
 for p in [ROOT / "index.html", ROOT / "404.html", *sorted((ROOT / "posts").rglob("index.html"))]:
     page = p.relative_to(ROOT).as_posix()
     s = p.read_text(encoding="utf-8")
-    s2 = re.sub(r'((?:href|src)="/?assets/[^"?]+\.(?:css|js))(?:\?v=\d+)?"', rf'\1?v={v}"', s)
+    s2 = re.sub(r'((?:href|src)="/?assets/(?!vendor/)[^"?]+\.(?:css|js))(?:\?v=\d+)?"', rf'\1?v={v}"', s)
     p.write_text(s2, encoding="utf-8", newline="\n")
     print(page, len(re.findall(r"\?v=" + v, s2)), "refs ->", v)

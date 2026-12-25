@@ -21,7 +21,9 @@
 <script>try{if(localStorage.getItem('lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
 <link rel="preload" href="assets/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=202612250330">
+<link rel="modulepreload" href="assets/research3d.js?v=202612250342" fetchpriority="low">
+<link rel="modulepreload" href="assets/vendor/three.module.min.js" fetchpriority="low">
+<link rel="stylesheet" href="assets/site.css?v=202612250342">
 <style>
 /* ---------- 首屏 ---------- */
 .hero{padding-block:clamp(56px,11vh,128px) 0;display:flex;flex-direction:column;gap:clamp(40px,7vh,72px)}
@@ -250,7 +252,7 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
         <h3 class="ptitle">FedAPF<small><span class="zh-only">个性化联邦学习：让每个样本自己决定，信全局还是信本地</span><span class="en-only">Personalized federated learning: each sample decides whether to trust global or local knowledge</span></small></h3>
         <span class="status"><span class="zh-only">期刊审稿中</span><span class="en-only">Under journal review</span></span>
       </div>
-      <div class="stage" id="stage" data-src="assets/research3d.js?v=202612250330">
+      <div class="stage" id="stage" data-src="assets/research3d.js?v=202612250342">
         <div class="fallback" id="fallback"><span class="zh-only">3D 结构图加载中…</span><span class="en-only">Loading the 3D diagram…</span></div>
         <div class="lbl" data-k="out"><b>p(y | x)</b></div>
         <div class="lbl" data-k="gate"><b><span class="zh-only">门控 λ</span><span class="en-only">Gate λ</span></b></div>
@@ -287,6 +289,6 @@ dialog button{font:inherit;color:inherit;background:none;border:1px solid #444;b
   <div class="bar"><span id="ptitle"></span><button type="button" id="pclose"><span class="zh-only">关闭</span><span class="en-only">Close</span></button></div>
 </dialog>
 
-<script src="assets/home.js?v=202612250330"></script>
+<script src="assets/home.js?v=202612250342"></script>
 </body>
 </html>
